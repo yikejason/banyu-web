@@ -1547,9 +1547,10 @@ body {
   .m3-toast,
   .gender-aura,
   .gender-motes i,
-  .gender-halo,
-  .gender-halo-dust i,
-  .gender-feet-light,
+  .gender-star-orbit i,
+  .gender-star-link i,
+  .gender-swirl::before,
+  .gender-swirl::after,
   .gender-char-btn.is-on .gender-char,
   .gender-title-sweep,
   .gender-title-grain,
@@ -1981,261 +1982,173 @@ body {
   filter: blur(3px);
 }
 
-/* 脚下星辉光晕：鞋底接触点向外晕开的泛光，缓缓呼吸（叠 screen 提亮地面） */
-.gender-feet-light {
-  position: absolute;
-  left: 50%;
-  bottom: -4%;
-  /* 收回主环以内（曾 150% 宽 screen 白椭圆罩住整个环区=环间白缝元凶）：
-     只做鞋底接触点的柔光呼吸 */
-  width: 58%;
-  height: 5%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(244, 239, 255, 0.75) 0%,
-    rgba(210, 188, 255, 0.5) 30%,
-    rgba(162, 130, 245, 0.26) 56%,
-    transparent 74%
-  );
-  box-shadow: 0 0 22px 8px rgba(196, 170, 255, 0.4);
-  mix-blend-mode: screen;
-  filter: blur(5px);
-  animation: gender-feet-pulse 3.4s ease-in-out infinite;
-}
-.gender-char-girl .gender-feet-light {
-  animation-delay: -1.7s;
-}
-@keyframes gender-feet-pulse {
-  0%,
-  100% {
-    opacity: 0.8;
-    transform: translateX(-50%) scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1.18);
-  }
-}
+/* 脚下光圈系统（柔光池/多环光圈/星尘/鞋底柔光）已按用户要求整体移除，
+   仅保留深色接触阴影 .gender-feet-glow；待重新描述后从零重建 */
 
-/* 多环光圈（参考图定稿：内部白热亮池 + 内亮外淡 + 层数多 + 横向扩展 +
-   尽量大但不许两人环重叠）。九圈同心静环：元素本体=外圈淡线 + 三道扩散
-   细环（扩散抬纵轴=环绕感，最外层多层渐隐）；::before=中环 + 一道扩散环；
-   ::after=贴脚主环最亮（color-mix 提亮不夺色相）+ 一道扩散环 + 同色浓
-   辉光 + 一点点白光晕。亮度从内到外递减。390px 视口：锚点 5vw → 两人
-   环心距 174px，外圈 86% +9px 扩散 = 直径 170px，环间留 4px——**再加大的
-   两个手段：锚点再向中间收、或同步减扩散距离**。主题色 --ring-c
-   （男青 / 女紫罗兰） */
-.gender-foot-ring {
+/* ===== 环绕星尘（碎光粒方案，替代脚下光圈）：细碎星光绕人物缓慢盘旋、
+   向上飘逸，男=青蓝 / 女=紫；淡淡弥散辉光、无硬边（径向渐变粒子 +
+   微模糊 + 柔光 box-shadow）；两股反向螺旋带相位排开=连成虚线螺旋流；
+   另有少量蓝紫粒子在两人中间交汇（羁绊相连） */
+
+/* 环绕星尘容器：锚点在人物脚底中心（粒子从这里沿螺旋上升） */
+.gender-star-orbit {
   position: absolute;
   left: 50%;
-  bottom: -1%;
-  transform: translateX(-50%);
-  width: 86%;
-  aspect-ratio: 8 / 1; /* 压扁贴地（用户「降低高度 像在平面上」） */
-  border-radius: 50%;
-  border: 1.5px solid rgba(var(--ring-c), 0.55);
-  /* 连缝光垫：主环(72%)→中环(88%)→外圈线(100%)之间全程柔光且凹谷也亮
-     （0.3+，用户二次反馈「还是有间隙」——凹谷不许低于 0.3）；
-     内区 70% 内保持透明（内部亮池由 .gender-halo 负责） */
-  background: radial-gradient(
-    ellipse closest-side,
-    transparent 0 70%,
-    rgba(var(--ring-c), 0.5) 73%,
-    rgba(var(--ring-c), 0.35) 84%,
-    rgba(var(--ring-c), 0.5) 89%,
-    rgba(var(--ring-c), 0.3) 96%,
-    rgba(var(--ring-c), 0.4) 99%,
-    rgba(var(--ring-c), 0.2) 100%
-  );
-  box-shadow:
-    0 0 0 3px rgba(var(--ring-c), 0.26), /* 第七圈 */
-    0 0 0 6px rgba(var(--ring-c), 0.16), /* 第八圈 */
-    0 0 0 9px rgba(var(--ring-c), 0.1), /* 第九圈：最淡 */
-    0 0 6px 0 rgba(var(--ring-c), 0.3);
+  bottom: 2%;
+  width: 0;
+  height: 0;
   pointer-events: none;
+  z-index: 1;
 }
-.gender-char-boy .gender-foot-ring {
-  --ring-c: 150, 235, 255; /* 通透冷青 */
-}
-.gender-char-girl .gender-foot-ring {
-  --ring-c: 200, 130, 255; /* 紫罗兰 */
-}
-/* 中环：色环、亮度居中偏亮；圈心上移（后弧爬向脚踝，包住人物）；带一道扩散环 */
-.gender-foot-ring::before {
-  content: "";
+.gender-star-orbit i {
   position: absolute;
-  left: 50%;
-  top: 48%; /* 圈心回落（原 45% 的上移会拔高环体=立体感，平面感要贴地） */
-  transform: translate(-50%, -50%);
-  width: 76%;
-  aspect-ratio: 7.5 / 1; /* 压扁贴地 */
+  left: 0;
+  bottom: 0;
   border-radius: 50%;
-  border: 2px solid rgba(var(--ring-c), 0.95);
-  box-shadow:
-    0 0 0 3px rgba(var(--ring-c), 0.45), /* 第五圈：紧贴中环外 */
-    0 0 6px 1px rgba(var(--ring-c), 0.55),
-    0 0 18px 5px rgba(var(--ring-c), 0.42);
-}
-/* 贴脚主环：最亮——对应色大幅提亮 + 辉光收紧不雾（锐环线）+ 一点点白光晕 */
-.gender-foot-ring::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 62%;
-  aspect-ratio: 6.5 / 1; /* 压扁贴地 */
-  border-radius: 50%;
-  border: 4px solid color-mix(in srgb, rgb(var(--ring-c)) 55%, white);
-  box-shadow:
-    0 0 0 5px rgba(var(--ring-c), 0.6), /* 第四圈：紧贴主环外，亮环带加厚 */
-    0 0 6px 1px rgba(255, 255, 255, 0.5), /* 白光晕（收紧不外溢成白缝） */
-    0 0 12px 3px rgba(var(--ring-c), 0.95),
-    0 0 20px 6px rgba(var(--ring-c), 0.6),
-    0 0 30px 10px rgba(var(--ring-c), 0.28),
-    inset 0 0 8px 2px rgba(var(--ring-c), 0.6),
-    inset 0 0 4px 1px rgba(255, 255, 255, 0.35);
-}
-
-/* 状态驱动：未选中=灰暗待机；选中后点亮成彩色并呼吸（呼吸灯） */
-.gender-foot-ring {
-  filter: grayscale(1) brightness(0.4);
-  opacity: 0.55;
-  transition:
-    filter 0.45s ease,
-    opacity 0.45s ease;
-}
-.gender-scene.has-pick .gender-char-btn.is-on .gender-foot-ring {
-  filter: none;
-  opacity: 1;
-  animation: gender-ring-breathe 2.6s ease-in-out infinite;
-}
-@keyframes gender-ring-breathe {
-  0%,
-  100% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* 脚下羽化光晕：柔光托在脚下（DOM 在人物之前=人物底层，不盖鞋），
-   垫在多环光圈底下作光垫；高斯羽化拉满、拒绝硬边/锯齿/生硬圆盘；
-   配色：男=通透冷蓝 / 女=项目同款淡紫；
-   状态随选中：未选灰暗待机，选中点亮 + 缓慢呼吸明暗（呼吸灯） */
-.gender-halo {
-  position: absolute;
-  left: 50%;
-  bottom: -3.5%;
-  transform: translateX(-50%);
-  width: 72%;
-  aspect-ratio: 6.2 / 1; /* 压扁贴地（随环组降高度） */
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(255, 255, 255, 1) 0%,
-    rgba(255, 255, 255, 1) 50%,
-    rgba(255, 255, 255, 0.9) 62%,
-    rgba(var(--halo-c), 0.8) 75%,
-    rgba(var(--halo-c), 0.3) 87%,
-    transparent 100%
-  );
-  /* 泛光：贴池一圈小白晕 + 外扩全用主题色（白泛光会把主环/中环之间的
-     区域染成白雾=用户指的「白色缝隙」，环间必须保持紫色连续） */
-  box-shadow:
-    0 0 12px 5px rgba(255, 255, 255, 0.6),
-    0 0 24px 12px rgba(var(--halo-c), 0.8),
-    0 0 46px 22px rgba(var(--halo-c), 0.55);
-  filter: blur(2.5px) grayscale(1) brightness(0.55);
-  opacity: 0.45;
-  transition:
-    filter 0.45s ease,
-    opacity 0.45s ease;
-}
-.gender-char-boy .gender-halo {
-  --halo-c: 150, 225, 255; /* 通透冷蓝 */
-  --halo-cycle: 1.16667s; /* 与走路序列帧同周期（男生 14 帧） */
-}
-.gender-char-girl .gender-halo {
-  --halo-c: 205, 165, 255; /* 项目同款淡紫 */
-  --halo-cycle: 1.41667s; /* 女生 17 帧 */
-}
-.gender-scene.has-pick .gender-char-btn.is-on .gender-halo {
-  filter: blur(2.5px);
-  opacity: 1;
-  /* 呼吸（opacity）与步频起伏（filter）不同属性可并列：
-     落步瞬间光垫最亮、抬脚时减弱，周期=半周期=步频，与步伐同步 */
-  animation:
-    gender-halo-breathe 4.2s ease-in-out infinite,
-    gender-halo-step calc(var(--halo-cycle, 1.2s) / 2) ease-in-out infinite;
-}
-@keyframes gender-halo-step {
-  0% {
-    filter: blur(2.5px) brightness(1.3); /* 脚步落下时光环最亮 */
-  }
-  55% {
-    filter: blur(2.5px) brightness(0.92); /* 抬脚时光环减弱 */
-  }
-  100% {
-    filter: blur(2.5px) brightness(1.3);
-  }
-}
-@keyframes gender-halo-breathe {
-  0%,
-  100% {
-    opacity: 0.92;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* 光圈带起的少量细碎星尘：贴光圈缓缓上浮、渐隐（数量克制不乱飞），
-   只随选中点亮出现 */
-.gender-halo-dust {
-  position: absolute;
-  left: 50%;
-  bottom: -3.5%;
-  transform: translateX(-50%);
-  width: 72%;
-  height: 8%;
-  pointer-events: none;
-}
-.gender-char-boy .gender-halo-dust {
-  --halo-c: 150, 225, 255;
-}
-.gender-char-girl .gender-halo-dust {
-  --halo-c: 205, 165, 255;
-}
-.gender-halo-dust i {
-  position: absolute;
-  border-radius: 50%;
+  /* 细碎星光：白热芯 + 本色弥散烘焙进渐变（高密度版免逐颗 box-shadow，
+     300+ 粒子降绘制成本），渐变缘即辉光缘=无硬边 */
   background: radial-gradient(
     circle,
     rgba(255, 255, 255, 0.95) 0%,
-    rgba(var(--halo-c), 0.75) 50%,
-    transparent 75%
+    rgba(var(--star-c), 0.6) 40%,
+    rgba(var(--star-c), 0.25) 70%,
+    transparent 100%
   );
   opacity: 0;
+  animation: gender-star-orbit var(--dur, 9s) linear infinite;
 }
-.gender-scene.has-pick .gender-char-btn.is-on .gender-halo-dust i {
-  animation: gender-halo-dust-rise ease-in-out infinite;
+.gender-char-boy .gender-star-orbit {
+  --star-c: 120, 215, 255; /* 青蓝 */
 }
-@keyframes gender-halo-dust-rise {
+.gender-char-girl .gender-star-orbit {
+  --star-c: 205, 130, 255; /* 紫 */
+}
+/* 螺旋：rotate 0→一圈（方向随 --dir）+ 上升 --rise；两端淡入淡出 */
+@keyframes gender-star-orbit {
   0% {
-    transform: translateY(0) scale(0.7);
+    transform: translate(-50%, 0) rotate(calc(0deg * var(--dir, 1)))
+      translateX(var(--r, 40px));
     opacity: 0;
   }
-  25% {
-    opacity: 0.85;
+  12% {
+    opacity: var(--peak, 0.8);
+  }
+  82% {
+    opacity: var(--peak, 0.8);
   }
   100% {
-    transform: translateY(-2.6dvh) scale(1);
+    transform: translate(-50%, calc(-1 * var(--rise, 130px)))
+      rotate(calc(360deg * var(--dir, 1))) translateX(var(--r, 40px));
     opacity: 0;
+  }
+}
+/* 两人中间的蓝紫交汇星尘：缓慢上升 + 左右轻摆，蓝紫相间 */
+.gender-star-link {
+  position: absolute;
+  left: 50%;
+  bottom: 23dvh;
+  width: 150px;
+  height: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.gender-star-link i {
+  position: absolute;
+  bottom: 0;
+  left: var(--x, 50%);
+  width: var(--sz, 3px);
+  height: var(--sz, 3px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(var(--sc), 0.5) 45%,
+    transparent 78%
+  );
+  box-shadow:
+    0 0 4px 1px rgba(var(--sc), 0.38),
+    0 0 10px 3px rgba(var(--sc), 0.2);
+  opacity: 0;
+  animation: gender-star-link var(--dur, 8s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+.gender-star-link i:nth-child(odd) {
+  --sc: 120, 210, 255; /* 蓝（呼应男生） */
+}
+.gender-star-link i:nth-child(even) {
+  --sc: 205, 130, 255; /* 紫粉（呼应女生） */
+}
+@keyframes gender-star-link {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.75;
+  }
+  55% {
+    transform: translate(var(--sway, 6px), calc(-0.46 * var(--rise, 150px)));
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate(calc(var(--sway, 6px) * -0.6), calc(-1 * var(--rise, 150px)));
+    opacity: 0;
+  }
+}
+
+/* 星旋雾带：约 210 颗细碎星点烘进两层 box-shadow 点阵（一次绘制极廉价），
+   整层只跑 transform 动画=缓慢摆动 + 扩缩呼吸（性能友好）；
+   下宽上窄锥形分布绕人物成旋臂，垫在人物身后 */
+.gender-swirl {
+  position: absolute;
+  left: 50%;
+  top: 42%; /* 锚点=人物躯干中部，dots 全部向上散布 */
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%; /* 绕脚部为轴摆动/扩缩 */
+  z-index: 0; /* 人物身后 */
+}
+.gender-char-boy .gender-swirl {
+  --star-c: 120, 215, 255; /* 青蓝 */
+}
+.gender-char-girl .gender-swirl {
+  --star-c: 205, 130, 255; /* 紫 */
+}
+.gender-swirl::before,
+.gender-swirl::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+}
+.gender-swirl::before {
+  box-shadow: var(--swirl-core); /* 细碎星点点阵（150 颗） */
+  animation: gender-swirl-sway 26s ease-in-out infinite alternate;
+}
+.gender-swirl::after {
+  box-shadow: var(--swirl-glow); /* 弥散辉光点阵（60 颗，3px 糊边） */
+  animation: gender-swirl-breathe 9s ease-in-out infinite alternate;
+}
+/* 整层缓慢左右摆动（±8°，绕脚部为轴=上摆幅大下摆幅小，像旋臂晃动） */
+@keyframes gender-swirl-sway {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+/* 扩缩呼吸：整层绕轴横向扩张/收拢（星云呼吸） */
+@keyframes gender-swirl-breathe {
+  from {
+    transform: scale(1, 1);
+  }
+  to {
+    transform: scale(1.16, 1.1);
   }
 }
 
@@ -2327,25 +2240,15 @@ body {
 
 /* ===== 封面标题：香槟金渐变 + 柔和金晕（参考样片样式）===== */
 .cover-title {
-  background: linear-gradient(
-    180deg,
-    #fff8e2 4%,
-    #ffeab2 32%,
-    #ecc377 52%,
-    #c9973f 68%,
-    #f7e2ac 86%,
-    #fff3cf 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 12px rgba(255, 224, 150, 0.4))
-    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5));
-  font-size: clamp(2.1rem, 10.4vw, 4.5rem);
+  color: #fff;
+  font-size: clamp(2.7rem, 14vw, 6rem);
   font-weight: 900;
-  letter-spacing: 0.05em;
-  line-height: 1.25;
-  white-space: nowrap;
+  letter-spacing: 0.04em;
+  line-height: 1.18;
+  text-align: center;
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.5),
+    0 0 34px rgba(255, 255, 255, 0.18);
 }
 
 /* 封面副标题：淡紫光晕（参考样片样式） */

@@ -1,7 +1,7 @@
 "use client";
 
 import { MOOD_COMPANIONS, type MoodCompanionId } from "@/lib/mood/companion";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 /** 确定性伪随机（固定种子）：粒子布局每次渲染一致，不闪跳 */
 function mulberry32(seed: number) {
@@ -75,31 +75,114 @@ const TITLE_DUST: Dust[] = (() => {
   return list;
 })();
 
-/** 光圈周围缓缓上浮的少量细碎星尘：小光点，数量克制（固定种子
-    不闪跳，男女共用同一几何分布；只随选中点亮出现） */
-type HaloDust = {
-  x: number; // 盘内横向位置 %
-  b: number; // 起浮高度 %（盘内）
-  s: number; // 尺寸 px
-  delay: number; // 相位（负延迟错开）
-  dur: number; // 上浮周期 s
+/** 绕人物盘旋上升的星光粒子（男青蓝 / 女紫，固定种子不闪跳）：
+    两股反向螺旋带（相位沿路径均匀排开=连成虚线螺旋流）+ 少量自由粒；
+    细碎星光带淡淡弥散辉光，缓慢盘旋、向上飘逸 */
+type Star = {
+  r: number; // 螺旋半径 px
+  dir: 1 | -1; // 盘旋方向
+  rise: number; // 一个周期上升高度 px
+  sz: number; // 尺寸 px
+  dur: number; // 一个螺旋周期 s
+  delay: number; // 相位（负值=起步即在途中，粒子连成流）
+  peak: number; // 峰值透明度
 };
 
-const HALO_DUST: HaloDust[] = (() => {
-  const rnd = mulberry32(20261128);
-  const r2 = (v: number) => Math.round(v * 10) / 10;
-  const list: HaloDust[] = [];
-  for (let i = 0; i < 5; i++) {
+function makeStars(seed: number): Star[] {
+  const rnd = mulberry32(seed);
+  const list: Star[] = [];
+  // 三股正反交替螺旋带（半径逐层外扩），相位沿路径均匀排开=连成浓密虚线
+  // 螺旋流；半径抖动 ±13px=带厚；细碎微尘为主 + 12% 亮星点睛
+  // （用户「根本不行 要像图片上这么多 这么密集」→ 高密度版 ~180 颗/人）
+  const streams = [
+    { base: 26, dir: 1 as 1 | -1, dur: 8, rise: 110, count: 65 },
+    { base: 48, dir: -1 as 1 | -1, dur: 10.5, rise: 140, count: 65 },
+    { base: 74, dir: 1 as 1 | -1, dur: 13, rise: 175, count: 45 },
+  ];
+  for (const s of streams) {
+    for (let i = 0; i < s.count; i++) {
+      const bright = rnd() < 0.12;
+      list.push({
+        r: s.base + (rnd() - 0.5) * 26,
+        dir: s.dir,
+        rise: s.rise + (rnd() - 0.5) * 34,
+        sz: bright ? 3.2 + rnd() * 1.4 : 1.2 + rnd() * 1.6,
+        dur: s.dur * (0.9 + rnd() * 0.2),
+        delay: -((i / s.count) * s.dur + rnd() * 2),
+        peak: (bright ? 0.9 : 0.6) + rnd() * 0.25,
+      });
+    }
+  }
+  // 自由微尘 50 颗：半径/周期更自由，填满空隙补自然感
+  for (let i = 0; i < 50; i++) {
     list.push({
-      x: r2(12 + rnd() * 76),
-      b: r2(16 + rnd() * 44),
-      s: rnd() < 0.5 ? 2 : 3,
-      delay: r2(-rnd() * 5),
-      dur: r2(3.8 + rnd() * 1.8),
+      r: 12 + rnd() * 85,
+      dir: rnd() < 0.5 ? 1 : -1,
+      rise: 90 + rnd() * 100,
+      sz: 1 + rnd() * 1.6,
+      dur: 9 + rnd() * 7,
+      delay: -rnd() * 14,
+      peak: 0.55 + rnd() * 0.3,
+    });
+  }
+  return list;
+}
+const BOY_STARS = makeStars(20261201);
+const GIRL_STARS = makeStars(20261202);
+
+/** 星旋雾带：大量细碎星点烘进 box-shadow 点阵（一次绘制极廉价，配 transform
+    动画=整片缓慢摆动/扩缩），下宽上窄锥形分布绕人物成旋臂 */
+type Swirl = { core: string; glow: string };
+function makeSwirl(seed: number): Swirl {
+  const rnd = mulberry32(seed);
+  let core = "";
+  let glow = "";
+  for (let i = 0; i < 380; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const rx = 20 + rnd() * 66;
+    const t = rnd(); // 高度 0(脚)→1(头)，t² 偏向低位=星尘绕身、上疏下密
+    const y = -(18 + t * t * 265) + (rnd() - 0.5) * 16;
+    const x = Math.cos(ang) * rx * (0.5 + 0.5 * (1 - t)) + (rnd() - 0.5) * 10;
+    const a = 0.3 + rnd() * 0.45;
+    core += `${i ? "," : ""}${x.toFixed(1)}px ${y.toFixed(1)}px 0 rgba(var(--star-c), ${a.toFixed(2)})`;
+  }
+  for (let i = 0; i < 110; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const rx = 26 + rnd() * 70;
+    const t = rnd();
+    const y = -(24 + t * t * 275) + (rnd() - 0.5) * 22;
+    const x = Math.cos(ang) * rx * (0.5 + 0.5 * (1 - t));
+    glow += `${i ? "," : ""}${x.toFixed(1)}px ${y.toFixed(1)}px 2px 1px rgba(var(--star-c), ${(0.12 + rnd() * 0.18).toFixed(2)})`;
+  }
+  return { core, glow };
+}
+const BOY_SWIRL = makeSwirl(20261211);
+const GIRL_SWIRL = makeSwirl(20261212);
+
+/** 两人中间的蓝紫交汇星尘（命运相遇、羁绊相连）：少量、缓慢上升轻摆 */
+const STAR_LINK = (() => {
+  const rnd = mulberry32(20261203);
+  const list: {
+    x: number;
+    sz: number;
+    dur: number;
+    delay: number;
+    sway: number;
+    rise: number;
+  }[] = [];
+  for (let i = 0; i < 20; i++) {
+    list.push({
+      x: 14 + rnd() * 72,
+      sz: 1.4 + rnd() * 2,
+      dur: 7 + rnd() * 5,
+      delay: -rnd() * 9,
+      sway: (rnd() < 0.5 ? -1 : 1) * (4 + rnd() * 9),
+      rise: 150 + rnd() * 70,
     });
   }
   return list;
 })();
+
 export function MoodSelectScreen({
   onConfirm,
 }: {
@@ -160,6 +243,25 @@ export function MoodSelectScreen({
         </span>
       </h1>
 
+      {/* 两人中间的蓝紫交汇星尘：命运相遇、羁绊相连（少量、缓慢上升轻摆） */}
+      <span className="gender-star-link" aria-hidden>
+        {STAR_LINK.map((p, i) => (
+          <i
+            key={i}
+            style={
+              {
+                left: `${Math.round(p.x)}%`,
+                '--sz': `${p.sz.toFixed(1)}px`,
+                '--sway': `${Math.round(p.sway)}px`,
+                '--rise': `${Math.round(p.rise)}px`,
+                animationDuration: `${p.dur.toFixed(1)}s`,
+                animationDelay: `${p.delay.toFixed(1)}s`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </span>
+
       {/* 两个 selectable 人物：整人可点，站在这颗星球上 */}
       {MOOD_COMPANIONS.map((companion) => {
         const active = selected === companion.id;
@@ -173,26 +275,7 @@ export function MoodSelectScreen({
             onClick={() => pick(companion.id)}
             className={`gender-char-btn ${isBoy ? "gender-char-boy" : "gender-char-girl"} ${active ? "is-on" : ""}`}
           >
-            {/* 脚下羽化光晕：柔光托在脚下、垫人物底层不盖鞋、垫在多环光圈底下，
-                高斯羽化无硬边；选中后点亮并随步频轻微起伏 */}
-            <span className="gender-halo" aria-hidden />
-            {/* 光圈带起的少量细碎星尘（数量克制，选中后才有） */}
-            <span className="gender-halo-dust" aria-hidden>
-              {HALO_DUST.map((d, i) => (
-                <i
-                  key={i}
-                  style={{
-                    left: `${d.x}%`,
-                    bottom: `${d.b}%`,
-                    width: `${d.s}px`,
-                    height: `${d.s}px`,
-                    animationDelay: `${d.delay}s`,
-                    animationDuration: `${d.dur}s`,
-                  }}
-                />
-              ))}
-            </span>
-            {/* 身后呼吸光晕（光幕之上、人物底下） */}
+            {/* 身后呼吸光晕（人物底下） */}
             <span className="gender-aura" aria-hidden />
             {/* 走路序列帧精灵图：一个完整步态周期正向循环（男生 14 帧/1.17s，女生 17 帧/1.42s），
                 选中播放/未选静止在第 0 帧 */}
@@ -206,11 +289,41 @@ export function MoodSelectScreen({
             <span className="gender-motes" aria-hidden>
               <i /><i /><i /><i /><i /><i /><i /><i /><i />
             </span>
+            {/* 星旋雾带：大量细碎星点组成的旋臂（点阵一次绘制，整层缓慢摆动+
+                扩缩呼吸），垫在人物身后=星绕身的纵深 */}
+            <span
+              className="gender-swirl"
+              aria-hidden
+              style={
+                {
+                  '--swirl-core': isBoy ? BOY_SWIRL.core : GIRL_SWIRL.core,
+                  '--swirl-glow': isBoy ? BOY_SWIRL.glow : GIRL_SWIRL.glow,
+                } as CSSProperties
+              }
+            />
+            {/* 环绕星尘：细碎星光绕人物缓慢盘旋、向上飘逸（男青蓝/女紫），
+                淡淡弥散辉光无硬边；飘在人物前面=细粒掠过身前更有环绕感 */}
+            <span className="gender-star-orbit" aria-hidden>
+              {(isBoy ? BOY_STARS : GIRL_STARS).map((p, i) => (
+                <i
+                  key={i}
+                  style={
+                    {
+                      width: `${p.sz.toFixed(1)}px`,
+                      height: `${p.sz.toFixed(1)}px`,
+                      '--r': `${Math.round(p.r)}px`,
+                      '--rise': `${Math.round(p.rise)}px`,
+                      '--dir': p.dir,
+                      '--peak': p.peak,
+                      animationDuration: `${p.dur.toFixed(2)}s`,
+                      animationDelay: `${p.delay.toFixed(2)}s`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </span>
+            {/* 脚下深色接触阴影：重量感、贴地不飘 */}
             <span className="gender-feet-glow" aria-hidden />
-            {/* 脚下星辉光晕：鞋底接触点的柔光呼吸 */}
-            <span className="gender-feet-light" aria-hidden />
-            {/* 脚下多环光圈：贴脚主环白热管芯 + 外围多层渐淡同心环（参考图样式） */}
-            <span className="gender-foot-ring" aria-hidden />
           </button>
         );
       })}
