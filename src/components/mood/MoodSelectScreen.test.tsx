@@ -21,7 +21,7 @@ test("确认选择 stays disabled until a gender is picked", async () => {
   expect(onConfirm).toHaveBeenCalledWith("warm");
 });
 
-test("星尘粒子光效仅在选中人物身上出现，刚进入和未选中人物没有", async () => {
+test("选中发光只在被点的人物身上，且随点击切换", async () => {
   const user = userEvent.setup();
   const { container } = render(<MoodSelectScreen onConfirm={vi.fn()} />);
 
@@ -30,21 +30,23 @@ test("星尘粒子光效仅在选中人物身上出现，刚进入和未选中�
   const boy = screen.getByRole("button", { name: "男生" });
   const girl = screen.getByRole("button", { name: "女生" });
 
-  // 刚进入：男女身上均无星尘粒子光效
-  expect(boy.querySelectorAll(".gender-stardust").length).toBe(0);
-  expect(girl.querySelectorAll(".gender-stardust").length).toBe(0);
-
-  // 选中男生：仅男生出现双层青蓝星尘与脚下光池，女生没有
-  await user.click(boy);
-  expect(boy.querySelectorAll(".gender-stardust-boy").length).toBe(2);
-  expect(boy.querySelector(".gender-ground-glow")).not.toBeNull();
-  expect(girl.querySelectorAll(".gender-stardust").length).toBe(0);
+  // 刚进入：无人处于选中发光态，也没有脚下光池
+  expect(boy.classList.contains("is-on")).toBe(false);
+  expect(girl.classList.contains("is-on")).toBe(false);
+  expect(boy.querySelector(".gender-ground-glow")).toBeNull();
   expect(girl.querySelector(".gender-ground-glow")).toBeNull();
 
-  // 切换选中女生：仅女生出现双层紫粉星尘与脚下光池，男生消失
+  // 选中男生：男生点亮（is-on → drop-shadow 轮廓发光）+ 脚下光池，女生没有
+  await user.click(boy);
+  expect(boy.classList.contains("is-on")).toBe(true);
+  expect(girl.classList.contains("is-on")).toBe(false);
+  expect(boy.querySelector(".gender-ground-glow")).not.toBeNull();
+  expect(girl.querySelector(".gender-ground-glow")).toBeNull();
+
+  // 切换选中女生：发光与光池随之切换到女生，男生熄灭
   await user.click(girl);
-  expect(boy.querySelectorAll(".gender-stardust").length).toBe(0);
+  expect(boy.classList.contains("is-on")).toBe(false);
+  expect(girl.classList.contains("is-on")).toBe(true);
   expect(boy.querySelector(".gender-ground-glow")).toBeNull();
-  expect(girl.querySelectorAll(".gender-stardust-girl").length).toBe(2);
   expect(girl.querySelector(".gender-ground-glow")).not.toBeNull();
 });

@@ -1,6 +1,5 @@
 "use client";
 
-import { CharacterStardust } from "@/components/mood/CharacterStardust";
 import { MOOD_COMPANIONS, type MoodCompanionId } from "@/lib/mood/companion";
 import { useState, type CSSProperties } from "react";
 
@@ -202,22 +201,35 @@ export function MoodSelectScreen({
             onClick={() => pick(companion.id)}
             className={`gender-char-btn ${isBoy ? "gender-char-boy" : "gender-char-girl"} ${active ? "is-on" : ""}`}
           >
-            {/* 走路序列帧精灵图：柔和贴体轮廓光（rim light）直接贴合人物形体，不爆亮不糊成团；
-                选中播放步态，未选静止在第 0 帧 */}
+            {/* 走路序列帧精灵图（未选状态：普通立绘 + 极微弱环境光）；选中播放步态，
+                未选静止在第 0 帧 */}
             <span
               className="gender-char"
               style={{
                 backgroundImage: `url(${isBoy ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
               }}
             />
-            {/* 细碎星尘粒子光效（双层 Canvas：背层星河带+身侧，前层掠过下半身/裙摆与地表）+
-                脚下彩色光池：仅选中人物出现，刚进入和未选中人物不渲染 */}
-            {active && (
-              <>
-                <span className="gender-ground-glow" aria-hidden />
-                <CharacterStardust variant={isBoy ? "boy" : "girl"} />
-              </>
-            )}
+            {/* 烘焙体外光环层（scripts/bake-glow.mjs 生成）：柔和贴体光晕 + 细腻星光
+                直接画在画面里，与本体同画布同帧数逐像素对齐，选中时缓慢淡入。
+                A 组常驻并缓慢呼吸；B 组不同撒点布局，16s 缓慢明灭交叉 →
+                星尘呈「缓慢闪烁流动」感。光是图像的一部分——走路每帧光跟着走，
+                缩放/换设备永不错位 */}
+            <span
+              className="gender-char gender-char-glow"
+              style={{
+                backgroundImage: `url(${isBoy ? "/gender/boy-walk-glow.webp?v=7" : "/gender/girl-walk-glow.webp?v=7"})`,
+              }}
+              aria-hidden
+            />
+            <span
+              className="gender-char gender-char-glow2"
+              style={{
+                backgroundImage: `url(${isBoy ? "/gender/boy-walk-glow2.webp?v=7" : "/gender/girl-walk-glow2.webp?v=7"})`,
+              }}
+              aria-hidden
+            />
+            {/* 脚下彩色光池：仅选中人物出现；锚定在人物按钮盒内，跟随人物永不错位 */}
+            {active && <span className="gender-ground-glow" aria-hidden />}
             {/* 脚下深色接触阴影：重量感、贴地不飘 */}
             <span className="gender-feet-glow" aria-hidden />
           </button>

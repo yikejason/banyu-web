@@ -1547,8 +1547,9 @@ body {
   .m3-toast,
   .gender-godray-beam,
   .gender-godray-dust i,
-  .gender-stardust,
   .gender-ground-glow,
+  .gender-char-glow,
+  .gender-char-btn.is-on .gender-char-glow2,
   .gender-char-btn.is-on .gender-char,
   .gender-title-sweep,
   .gender-title-grain,
@@ -1569,7 +1570,7 @@ body {
 }
 
 
-/* ===== 性别选择页：星球背景 + 斜向上帝光束 + 双人站立 + 贴体轮廓光与星尘粒子 ===== */
+/* ===== 性别选择页：星球背景 + 斜向上帝光束 + 双人站立 + 贴体轮廓光 ===== */
 .gender-scene {
   position: relative;
   isolation: isolate;
@@ -1878,17 +1879,70 @@ body {
 .gender-char {
   display: block;
   position: relative;
-  z-index: 1; /* 背层星尘在 0、人物本体清晰在 1、下半身表层星尘在 2 */
+  z-index: 1;
   height: 100%;
   /* 帧画布 340x710（非 1:2），元素随画布同比例取宽，否则帧会被横向拉胖/纵向压扁 */
   aspect-ratio: 340 / 710;
   background-repeat: no-repeat;
   background-position-x: 0;
   transform-origin: 50% 100%;
-  /* 默认柔和环境轮廓微光：贴合人物边缘形体，人物主体明暗保持正常不爆亮 */
-  filter: drop-shadow(0 0 1px rgba(226, 232, 255, 0.42))
-    drop-shadow(0 0 6px rgba(164, 178, 255, 0.2));
+  /* 未选状态仅保留极微弱的环境贴边光做立体感；选中发光由烘焙精灵图
+     （.gender-char-glow，scripts/bake-glow.mjs 生成）承担，drop-shadow 光环已弃用 */
+  filter: brightness(1) saturate(1)
+    drop-shadow(0 0 1px rgba(226, 232, 255, 0.35))
+    drop-shadow(0 0 5px rgba(164, 178, 255, 0.16));
   transition: filter 0.35s ease, opacity 0.35s ease;
+}
+
+/* 烘焙体外光环层：继承 .gender-char 的几何/背景尺寸/步态动画（同 class），
+   绝对定位叠在本体上逐像素重合；默认全透明，选中缓慢淡入（1.5s）。
+   A 组（.gender-char-glow）常驻 + 8s 超慢呼吸；
+   B 组（.gender-char-glow2）撒点布局不同，选中后 16s 缓慢明灭交叉，
+   两层星尘互相褪显 → 「缓慢闪烁流动」感。动 brightness 不动 opacity
+   （呼吸），流动层才用 opacity 动画。缩放/换设备永不错位 */
+.gender-char-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 1.5s cubic-bezier(0.33, 0, 0.2, 1);
+  animation: gender-glow-breathe 8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.gender-char-btn.is-on .gender-char-glow {
+  opacity: 1;
+}
+.gender-char-glow2 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 1.5s cubic-bezier(0.33, 0, 0.2, 1);
+  pointer-events: none;
+}
+.gender-char-btn.is-on .gender-char-glow2 {
+  animation:
+    gender-glow-breathe 8s ease-in-out infinite alternate,
+    gender-glow-flow 16s ease-in-out infinite;
+}
+@keyframes gender-glow-breathe {
+  from {
+    filter: brightness(0.92) saturate(0.98);
+  }
+  to {
+    filter: brightness(1.06) saturate(1.03);
+  }
+}
+@keyframes gender-glow-flow {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 /* 序列帧横向排布：男生 14 帧 / 女生 17 帧（周期首尾姿态一致 → 正向无缝循环） */
@@ -1915,24 +1969,23 @@ body {
   animation: gender-sprite 1.41667s steps(16) infinite;
 }
 
-/* 选中：贴合人物形体的柔和轮廓辉光（Rim Light），人物主体明暗正常不爆亮；
-   男生青蓝 #36e8ff / 女生紫玫粉 #d85cff；未选的那位压暗 */
-.gender-scene.has-pick .gender-char-btn.is-on.gender-char-boy .gender-char {
-  filter: drop-shadow(0 0 2px rgba(240, 253, 255, 0.9))
-    drop-shadow(0 0 7px rgba(54, 232, 255, 0.6))
-    drop-shadow(0 0 20px rgba(54, 232, 255, 0.34));
+/* 选中发光 = 烘焙精灵图交叉淡入（见 .gender-char-glow），CSS 不再叠加滤镜光环。
+   男生青蓝 / 女生紫粉的贴体光晕与细腻星光都在图里 */
+.gender-scene.has-pick .gender-char-btn.is-on .gender-char {
+  filter: brightness(1.03) saturate(1.04)
+    drop-shadow(0 0 1px rgba(240, 250, 255, 0.5))
+    drop-shadow(0 0 5px rgba(200, 220, 255, 0.2));
 }
-.gender-scene.has-pick .gender-char-btn.is-on.gender-char-girl .gender-char {
-  filter: drop-shadow(0 0 2px rgba(255, 243, 255, 0.9))
-    drop-shadow(0 0 7px rgba(216, 92, 255, 0.6))
-    drop-shadow(0 0 20px rgba(216, 92, 255, 0.34));
-}
+/* 未选的那位压暗：同样保持等长 filter 链，切换瞬间平滑过渡而非跳变 */
 .gender-scene.has-pick .gender-char-btn:not(.is-on) .gender-char {
-  filter: brightness(0.56) saturate(0.86);
+  filter: brightness(0.56) saturate(0.86)
+    drop-shadow(0 0 1px rgba(226, 232, 255, 0.12))
+    drop-shadow(0 0 5px rgba(164, 178, 255, 0.05));
 }
 .gender-char-btn:not(.is-on):hover .gender-char {
-  filter: brightness(0.92) drop-shadow(0 0 1.2px rgba(232, 236, 255, 0.55))
-    drop-shadow(0 0 7px rgba(176, 190, 255, 0.26));
+  filter: brightness(0.98) saturate(1.02)
+    drop-shadow(0 0 1px rgba(232, 236, 255, 0.5))
+    drop-shadow(0 0 5px rgba(186, 200, 255, 0.22));
 }
 
 /* 脚下接触影：鞋底压在亮弧上的贴合阴影（深色芯 + 紫色沿），静态不动画 */
@@ -1954,37 +2007,7 @@ body {
   filter: blur(3px);
 }
 
-/* ===== 双层 Canvas 细碎星尘粒子（仅选中人物渲染）=====
-   宽度外扩至 210% 容纳身体外侧舒展的星尘弧流；组件内按画面中线软折叠，
-   男生的光效不越过中线、女生的不越过，互不串台；
-   back 层垫在人物身后/两侧（z-index: 0），front 层仅在下半身表层与地表叠加（z-index: 2），
-   确保人物本体始终清晰在前景不被遮挡 */
-.gender-stardust {
-  position: absolute;
-  left: 50%;
-  top: -4%;
-  width: 210%;
-  height: 114%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  animation: gender-star-fade-in 0.45s ease-out both;
-}
-.gender-stardust-back {
-  z-index: 0;
-}
-.gender-stardust-front {
-  z-index: 2;
-}
-@keyframes gender-star-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* 脚下彩色光池：选中人物的星尘之色泼洒在星球地表（男青蓝/女紫玫粉），
+/* 脚下彩色光池：选中人物的同色光泼洒在星球地表（男青蓝/女紫玫粉），
    柔和呼吸；宽度收窄并向各自外侧偏移，光池不越过画面中线、不沾到对方 */
 .gender-ground-glow {
   position: absolute;
@@ -2003,7 +2026,7 @@ body {
   filter: blur(10px);
   z-index: 0;
   pointer-events: none;
-  animation: gender-ground-breathe 5s ease-in-out infinite alternate;
+  animation: gender-ground-breathe 8s ease-in-out infinite alternate;
 }
 .gender-char-boy .gender-ground-glow {
   transform: translateX(-58%);
