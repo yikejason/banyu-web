@@ -14,6 +14,7 @@ export const DOLL_OPTIONS: {
 
 const KEY = "banyu-doll";
 
+
 export function getDoll(): DollId | null {
   if (typeof window === "undefined") return null;
   const value = localStorage.getItem(KEY);
