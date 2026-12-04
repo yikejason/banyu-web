@@ -1990,7 +1990,7 @@ body {
   position: absolute;
   left: 50%;
   bottom: -3.5%;
-  width: 150%;
+  width: 136%;
   height: 12%;
   border-radius: 50%;
   background: radial-gradient(
@@ -2006,10 +2006,10 @@ body {
   animation: gender-ground-breathe 5s ease-in-out infinite alternate;
 }
 .gender-char-boy .gender-ground-glow {
-  transform: translateX(-63%);
+  transform: translateX(-58%);
 }
 .gender-char-girl .gender-ground-glow {
-  transform: translateX(-37%);
+  transform: translateX(-42%);
 }
 .gender-char-boy {
   --glow-core: rgba(110, 240, 255, 0.52);
