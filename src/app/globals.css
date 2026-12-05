@@ -1996,18 +1996,20 @@ body {
   z-index: 0;
   pointer-events: none;
   mix-blend-mode: screen;
-  filter: blur(0.6px); /* 清晰版：只融渐变 banding，亮环线保持清晰有定义（第七轮） */
+  filter: blur(0.3px); /* 收锐（2026-12-06「更清晰」0.6→0.3）：只留融 banding 的极薄柔化，亮环线保持锐利 */
   animation: gender-ripple-breathe 3s ease-in-out infinite;
 }
 /* 涟漪配色（2026-12-05 用户「颜色不对」：男生=之前那种青蓝，女生=之前那种粉紫，
-   并整体加深）——沿性别 class 作用域给变量，主涟漪与倒影共用 */
+   并整体加深；同日用户看参考图「颜色都加深一点」→ 环色+热芯压深一档，
+   随后「再深一点」→ 又压一档；2026-12-06 用户「光环的颜色再加深」→ 第三轮压深到现值）
+   ——沿性别 class 作用域给变量，主涟漪与倒影共用 */
 .gender-char-boy {
-  --ripple-c: 110 240 255; /* 青蓝（旧地面光池核心色系） */
-  --ripple-core: 215 250 255; /* 白青热芯 */
+  --ripple-c: 0 90 230; /* 青蓝深版（110 240 255 → 60 190 255 → 25 150 250 → 10 112 235 → 现值，四轮加深） */
+  --ripple-core: 60 140 240; /* 白青热芯（随环色同步压深） */
 }
 .gender-char-girl {
-  --ripple-c: 222 140 255; /* 粉紫霓虹（旧光环 halo-c 色系） */
-  --ripple-core: 246 165 255; /* 亮粉热芯 */
+  --ripple-c: 108 12 235; /* 粉紫霓虹深版（222 140 255 → 195 100 255 → 160 55 250 → 128 28 238 → 现值，四轮加深） */
+  --ripple-core: 158 40 245; /* 亮粉热芯（随环色同步压深） */
 }
 /* 脚踩凹陷感（第六轮 2026-12-05 用户「光环有一点向下凹陷 脚踩在上面 突出质感」）：
    环内地面轻暗化=被踩凹的盆面。⚠️ 红线（旧光环迭代验证）：暗化必须轻（≤0.18），
@@ -2045,23 +2047,25 @@ body {
   inset: 0;
   border-radius: 50%;
   opacity: 0;
-  /* 仅描边：中心全透明。双线质感=内侧回声细线（76%）+ 主亮线（90%，热芯=光泽），
-     加深版：环带更宽、alpha 整体上调（配合容器 blur 成软边） */
+  /* 仅描边：中心全透明。双线质感=内侧回声细线（77%）+ 主亮线（85~93%，热芯=光泽），
+     清晰质感版（2026-12-06「更清晰 更有质感」）：主亮线收窄（85→93，原 85→95）、
+     边沿落差加陡、alpha 再上调——线更窄更实=锐利，热芯满亮不稀释=釉面高光 */
   background: radial-gradient(
     ellipse closest-side,
     transparent 0%,
-    transparent 68%,
-    rgb(var(--ripple-c) / 0.5) 76%,
-    transparent 81%,
-    rgb(var(--ripple-c) / 0.65) 85%,
-    rgb(var(--ripple-core) / 1) 90%,
-    rgb(var(--ripple-c) / 0.72) 95%,
-    rgb(var(--ripple-c) / 0.2) 99%,
+    transparent 70%,
+    rgb(var(--ripple-c) / 0.55) 77%,
+    transparent 80.5%,
+    rgb(var(--ripple-c) / 0.8) 85%,
+    rgb(var(--ripple-core) / 1) 89%,
+    rgb(var(--ripple-c) / 0.85) 92.5%,
+    rgb(var(--ripple-c) / 0.18) 98%,
     transparent 100%
   );
+  /* 辉光收紧：紧亮层 7px→5px 贴线发亮（清晰），宽柔层略加浓托住深色不被 screen 吃掉 */
   box-shadow:
-    0 0 7px 2px rgb(var(--ripple-core) / 0.95),
-    0 0 24px 6px rgb(var(--ripple-c) / 0.75);
+    0 0 5px 1px rgb(var(--ripple-core) / 1),
+    0 0 20px 5px rgb(var(--ripple-c) / 0.8);
   animation: gender-ripple-run 4.8s linear infinite;
 }
 /* 环带上的固定高光弧段（光泽，不旋转）：conic 两段亮斑，radial mask 限在主环线 */
@@ -2073,22 +2077,22 @@ body {
   background: conic-gradient(
     from 30deg,
     rgba(255, 255, 255, 0) 0deg,
-    rgba(255, 255, 255, 0.55) 65deg,
+    rgba(255, 255, 255, 0.7) 65deg,
     rgba(255, 255, 255, 0) 150deg,
-    rgba(255, 255, 255, 0.3) 235deg,
+    rgba(255, 255, 255, 0.4) 235deg,
     rgba(255, 255, 255, 0) 330deg
   );
   -webkit-mask: radial-gradient(
     ellipse closest-side,
-    transparent 0 83%,
-    #000 88% 94%,
-    transparent 99%
+    transparent 0 85%,
+    #000 88% 93%,
+    transparent 98%
   );
   mask: radial-gradient(
     ellipse closest-side,
-    transparent 0 83%,
-    #000 88% 94%,
-    transparent 99%
+    transparent 0 85%,
+    #000 88% 93%,
+    transparent 98%
   );
 }
 .gender-ripple i:nth-child(1) {
@@ -2102,6 +2106,128 @@ body {
 .gender-ripple i:nth-child(3) {
   --ripple-to: 1.08;
   animation-delay: -3.2s;
+}
+/* 环内星光粒子（2026-12-06 用户「光圈里面加点星光粒子」→ 同日看参考图
+   「加上如图所示的星光粒子」按参考图加密重做）：参考图=环内一滩星尘，
+   几十颗碎星密集闪烁、白+环色混合、贴环带更密。一个 DOM 节点拆三层走
+   不同闪烁相位：本体 21 颗尘星（2.8s）+ ::before 15 颗（3.6s 错相）+
+   ::after 5 颗「白芯+同色辉光」成对阴影的亮星芒 + 3 颗补空（2.2s 快闪）
+   ——三层明灭错开=整滩星尘此起彼伏；部分星点用 --ripple-c 染色 →
+   男青蓝/女粉紫自动跟随分色；分布贴椭圆规律：|x| 越大 |y| 压越小，
+   远端星点靠低 alpha 造景深；三颗低 alpha 的撒在环下缘地面 */
+.gender-ripple-stars,
+.gender-ripple-stars::before,
+.gender-ripple-stars::after {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+}
+.gender-ripple-stars {
+  animation: gender-stars-twinkle 2.8s ease-in-out infinite;
+  box-shadow:
+    -68px 2px 0 0 rgba(255, 255, 255, 0.7),
+    -63px -5px 0 0 rgb(var(--ripple-c) / 0.75),
+    -56px 7px 0 0 rgba(255, 255, 255, 0.85),
+    -50px -8px 0 0 rgba(255, 255, 255, 0.55),
+    -47px 13px 0 0 rgb(var(--ripple-c) / 0.6),
+    -40px 4px 0 0 #fff,
+    -34px -11px 0 0 rgba(255, 255, 255, 0.65),
+    -28px 10px 0 0 rgba(255, 255, 255, 0.75),
+    -21px -3px 0 0 rgb(var(--ripple-c) / 0.8),
+    -15px 14px 0 0 rgba(255, 255, 255, 0.6),
+    -8px -7px 0 0 rgba(255, 255, 255, 0.9),
+    0px 16px 0 0 rgb(var(--ripple-c) / 0.6),
+    0px 22px 0 0 rgba(255, 255, 255, 0.6),
+    7px -1px 0 0 rgba(255, 255, 255, 0.85),
+    15px 11px 0 0 rgba(255, 255, 255, 0.6),
+    22px -8px 0 0 rgb(var(--ripple-c) / 0.7),
+    31px 5px 0 0 rgba(255, 255, 255, 0.95),
+    37px 20px 0 0 rgb(var(--ripple-c) / 0.55),
+    38px -12px 0 0 rgba(255, 255, 255, 0.6),
+    46px 10px 0 0 rgb(var(--ripple-c) / 0.65),
+    58px 13px 0 0 rgba(255, 255, 255, 0.55),
+    64px -4px 0 0 rgba(255, 255, 255, 0.75);
+}
+/* 环带钻尘层（::before）：星点沿主环线一圈密排（⚠️ 椭圆实际只有 ~177x53px
+   （按钮宽=42dvh·710/680 比例 ≈177px，主环线半轴 ≈79x24）——坐标必须贴这个
+   尺度，按椭圆 79,24 采样 ±10% 抖动；曾按 340px 假设写 ±140px 全飘到环外=用户
+   「没看到星光粒子」）、一半带 3px 同色辉光、两颗带 1px spread 放大到 4px=参考图的亮钻带 */
+.gender-ripple-stars::before {
+  content: "";
+  animation: gender-stars-twinkle-soft 3.6s ease-in-out -1.2s infinite;
+  box-shadow:
+    -84px 0px 0 0 rgba(255, 255, 255, 0.85),
+    -72px 13px 0 1px rgba(255, 255, 255, 0.95),
+    -56px 19px 0 0 rgb(var(--ripple-c) / 0.8),
+    -56px 19px 3px 0 rgb(var(--ripple-c) / 0.8),
+    -42px 22px 0 0 rgba(255, 255, 255, 0.9),
+    -21px 25px 0 0 rgba(255, 255, 255, 0.85),
+    0px 25px 0 0 rgb(var(--ripple-c) / 0.8),
+    0px 25px 3px 0 rgb(var(--ripple-c) / 0.8),
+    21px 25px 0 0 rgba(255, 255, 255, 0.85),
+    42px 22px 0 0 rgba(255, 255, 255, 0.9),
+    56px 19px 0 0 rgb(var(--ripple-c) / 0.8),
+    56px 19px 3px 0 rgb(var(--ripple-c) / 0.8),
+    72px 13px 0 1px rgba(255, 255, 255, 0.95),
+    84px 0px 0 0 rgba(255, 255, 255, 0.85),
+    -72px -13px 0 0 rgba(255, 255, 255, 0.8),
+    72px -13px 0 0 rgba(255, 255, 255, 0.8),
+    -48px -10px 0 0 rgba(255, 255, 255, 0.7),
+    48px -10px 0 0 rgba(255, 255, 255, 0.7);
+}
+/* 亮星芒层（::after，相位最快）：4px 亮芯（spread 1）+ 5px 同色光晕成对=
+   参考图里那种带 bloom 的醒目亮星；两颗十字星=横向±3px/纵向±4px 短臂 ✦ */
+.gender-ripple-stars::after {
+  content: "";
+  animation: gender-stars-twinkle 2.2s ease-in-out -0.6s infinite;
+  box-shadow:
+    -64px 4px 0 1px #fff,
+    -64px 4px 5px 1px rgb(var(--ripple-c) / 0.9),
+    -48px -6px 0 1px #fff,
+    -48px -6px 5px 1px rgb(var(--ripple-c) / 0.85),
+    -11px -4px 0 1px #fff,
+    -11px -4px 5px 1px rgb(var(--ripple-c) / 0.9),
+    41px 3px 0 1px #fff,
+    41px 3px 5px 1px rgb(var(--ripple-c) / 0.85),
+    -24px 12px 0 1px rgba(255, 255, 255, 0.9),
+    18px 8px 0 0 rgba(255, 255, 255, 0.85),
+    59px -4px 0 1px rgba(255, 255, 255, 0.9),
+    30px -11px 0 0 rgb(var(--ripple-c) / 0.85),
+    -32px 7px 0 1px #fff,
+    -32px 7px 4px 1px rgba(255, 255, 255, 0.9),
+    -35px 7px 0 0 rgba(255, 255, 255, 0.75),
+    -29px 7px 0 0 rgba(255, 255, 255, 0.75),
+    -32px 3px 0 0 rgba(255, 255, 255, 0.75),
+    -32px 11px 0 0 rgba(255, 255, 255, 0.75),
+    50px 11px 0 1px #fff,
+    50px 11px 4px 1px rgba(255, 255, 255, 0.9),
+    47px 11px 0 0 rgba(255, 255, 255, 0.75),
+    53px 11px 0 0 rgba(255, 255, 255, 0.75),
+    50px 7px 0 0 rgba(255, 255, 255, 0.75),
+    50px 15px 0 0 rgba(255, 255, 255, 0.75);
+}
+@keyframes gender-stars-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes gender-stars-twinkle-soft {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 @keyframes gender-ripple-run {
   from {
@@ -2141,7 +2267,7 @@ body {
    透明度减半（0.35~0.5，与主涟漪同呼吸周期 3s）、再糊一档，同相位同步动 */
 .gender-ripple-reflection {
   transform: translate(-50%, -50%) scaleY(-0.55);
-  filter: blur(1.8px); /* 倒影仍比主环糊一档，但同步收锐 */
+  filter: blur(1.2px); /* 倒影仍比主环（0.3px）糊一档，随主环收锐同步 1.8→1.2 */
   animation: gender-ripple-breathe-half 3s ease-in-out infinite;
 }
 @keyframes gender-ripple-breathe-half {
@@ -2169,6 +2295,12 @@ body {
   }
   .gender-ripple-reflection {
     opacity: 0.3;
+  }
+  .gender-ripple-stars,
+  .gender-ripple-stars::before,
+  .gender-ripple-stars::after {
+    animation: none;
+    opacity: 0.55;
   }
 }
 

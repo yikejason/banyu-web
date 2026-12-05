@@ -221,6 +221,8 @@ export function MoodSelectScreen({
                 <i />
                 <i />
                 <i />
+                {/* 环内星光粒子（仅主涟漪有，倒影保持柔净） */}
+                <span className="gender-ripple-stars" />
               </span>
               {/* 地面倒影：同一涟漪镜像压扁向脚下透出，透明度减半、更糊 */}
               <span className="gender-ripple gender-ripple-reflection">
