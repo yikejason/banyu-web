@@ -1,6 +1,7 @@
 "use client";
 
 import { MOOD_COMPANIONS, type MoodCompanionId } from "@/lib/mood/companion";
+import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
 import { useState, type CSSProperties } from "react";
 
 /** 确定性伪随机（固定种子）：粒子布局每次渲染一致，不闪跳 */
@@ -221,8 +222,9 @@ export function MoodSelectScreen({
                 <i />
                 <i />
                 <i />
-                {/* 环内星光粒子（仅主涟漪有，倒影保持柔净） */}
-                <span className="gender-ripple-stars" />
+                {/* 中心光圈细碎星光（规格见 GenderRippleStars.tsx）：叠在环晕上层，
+                    半径锁内圈不碰外环；倒影不加保持柔净 */}
+                <GenderRippleStars />
               </span>
               {/* 地面倒影：同一涟漪镜像压扁向脚下透出，透明度减半、更糊 */}
               <span className="gender-ripple gender-ripple-reflection">
