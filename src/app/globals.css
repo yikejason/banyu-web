@@ -1547,9 +1547,9 @@ body {
   .m3-toast,
   .gender-godray-beam,
   .gender-godray-dust i,
-  .gender-ground-glow,
-  .gender-char-glow,
-  .gender-char-btn.is-on .gender-char-glow2,
+  .gender-ripple,
+  .gender-ripple i,
+  .gender-ripple-dent,
   .gender-char-btn.is-on .gender-char,
   .gender-title-sweep,
   .gender-title-grain,
@@ -1886,63 +1886,12 @@ body {
   background-repeat: no-repeat;
   background-position-x: 0;
   transform-origin: 50% 100%;
-  /* 未选状态仅保留极微弱的环境贴边光做立体感；选中发光由烘焙精灵图
-     （.gender-char-glow，scripts/bake-glow.mjs 生成）承担，drop-shadow 光环已弃用 */
+  /* 仅保留极微弱的环境贴边光做立体感；身上的光环已整体移除，
+     光效只留在脚下涟漪光圈（.gender-ripple） */
   filter: brightness(1) saturate(1)
     drop-shadow(0 0 1px rgba(226, 232, 255, 0.35))
     drop-shadow(0 0 5px rgba(164, 178, 255, 0.16));
   transition: filter 0.35s ease, opacity 0.35s ease;
-}
-
-/* 烘焙体外光环层：继承 .gender-char 的几何/背景尺寸/步态动画（同 class），
-   绝对定位叠在本体上逐像素重合；默认全透明，选中缓慢淡入（1.5s）。
-   A 组（.gender-char-glow）常驻 + 8s 超慢呼吸；
-   B 组（.gender-char-glow2）撒点布局不同，选中后 16s 缓慢明灭交叉，
-   两层星尘互相褪显 → 「缓慢闪烁流动」感。动 brightness 不动 opacity
-   （呼吸），流动层才用 opacity 动画。缩放/换设备永不错位 */
-.gender-char-glow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  opacity: 0;
-  transition: opacity 1.5s cubic-bezier(0.33, 0, 0.2, 1);
-  animation: gender-glow-breathe 8s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-.gender-char-btn.is-on .gender-char-glow {
-  opacity: 1;
-}
-.gender-char-glow2 {
-  position: absolute;
-  left: 0;
-  top: 0;
-  opacity: 0;
-  transition: opacity 1.5s cubic-bezier(0.33, 0, 0.2, 1);
-  pointer-events: none;
-}
-.gender-char-btn.is-on .gender-char-glow2 {
-  animation:
-    gender-glow-breathe 8s ease-in-out infinite alternate,
-    gender-glow-flow 16s ease-in-out infinite;
-}
-@keyframes gender-glow-breathe {
-  from {
-    filter: brightness(0.92) saturate(0.98);
-  }
-  to {
-    filter: brightness(1.06) saturate(1.03);
-  }
-}
-@keyframes gender-glow-flow {
-  0% {
-    opacity: 0;
-  }
-  45% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-  }
 }
 
 /* 序列帧横向排布：男生 14 帧 / 女生 17 帧（周期首尾姿态一致 → 正向无缝循环） */
@@ -1969,8 +1918,7 @@ body {
   animation: gender-sprite 1.41667s steps(16) infinite;
 }
 
-/* 选中发光 = 烘焙精灵图交叉淡入（见 .gender-char-glow），CSS 不再叠加滤镜光环。
-   男生青蓝 / 女生紫粉的贴体光晕与细腻星光都在图里 */
+/* 选中 = 步态播放 + 微亮化；身上不再叠任何光环层 */
 .gender-scene.has-pick .gender-char-btn.is-on .gender-char {
   filter: brightness(1.03) saturate(1.04)
     drop-shadow(0 0 1px rgba(240, 250, 255, 0.5))
@@ -2007,49 +1955,220 @@ body {
   filter: blur(3px);
 }
 
-/* 脚下彩色光池：选中人物的同色光泼洒在星球地表（男青蓝/女紫玫粉），
-   柔和呼吸；宽度收窄并向各自外侧偏移，光池不越过画面中线、不沾到对方 */
-.gender-ground-glow {
+/* 脚下科技涟漪光圈（用户参数化 spec + 2026-12-05 第二轮调参：
+   「扩散很慢很慢 + 加光泽质感 + 有大有小」）：
+   锚点=双脚地面中心（left 50%/top 100%，跟随人物）；环数 3；
+   单环生命周期 **4.8s（很慢）**、每 **1.6s** 生成一个（delay 0/-1.6/-3.2 错相）
+   → 任意时刻恰 3 环；radius 0.15→各自终点线性外扩（--ripple-to:
+   1.3 / 0.85 / 1.08 → **有大有小**），alpha = 1 - t/T 线性淡出
+   （出生满亮、终点完全透明=销毁）；颜色按人物分色（--ripple-c：男青蓝/女粉紫，
+   第三轮加深并改回旧配色）；
+   **光泽质感**：白青热芯主亮线 + 内侧回声细线（双线结构）+ ::before conic
+   高光弧段（沿环带两段固定亮斑，不旋转）+ 双层辉光（紧亮 6px + 宽柔 22px）；
+   仅描边不填充（中心全透明）；容器 blur 1.4px=高斯软边；
+   整体亮度呼吸 0.7~1.0 / 3s；**仅选中人物出现**（第四轮 2026-12-05 用户
+   「现在是两个同时有光效 → 做成选中人物才出现」：.gender-fx 0.9s 淡入淡出）；
+   环心锚在鞋底线（translate -50%,-50%）——⚠️ 环心后移版（-80% 脚中）已按用户
+   「这个代码回退 现在不好看」回退，别再做中性点偏移；
+   画在人物层之下（z-index 0）鞋子轻遮远端环边 */
+/* 选中可见层：涟漪+倒影只在被选中人物身上出现。
+   可见性交给本层（transition opacity），内层容器才能继续跑 0.7~1.0 呼吸动画
+   （running animation 会覆盖同属性 transition） */
+.gender-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.gender-char-btn.is-on .gender-fx {
+  opacity: 1;
+}
+.gender-ripple {
   position: absolute;
   left: 50%;
-  bottom: -3.5%;
-  width: 136%;
-  height: 12%;
+  top: 100%;
+  width: 100%; /* scale 1 基准椭圆=按钮宽；0.15→各自 --ripple-to 外扩 */
+  aspect-ratio: 10 / 3;
+  /* 环心=鞋底线（脚底接触点）。中性点后移版（-80%）被否回退，别再偏移 */
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(0.6px); /* 清晰版：只融渐变 banding，亮环线保持清晰有定义（第七轮） */
+  animation: gender-ripple-breathe 3s ease-in-out infinite;
+}
+/* 涟漪配色（2026-12-05 用户「颜色不对」：男生=之前那种青蓝，女生=之前那种粉紫，
+   并整体加深）——沿性别 class 作用域给变量，主涟漪与倒影共用 */
+.gender-char-boy {
+  --ripple-c: 110 240 255; /* 青蓝（旧地面光池核心色系） */
+  --ripple-core: 215 250 255; /* 白青热芯 */
+}
+.gender-char-girl {
+  --ripple-c: 222 140 255; /* 粉紫霓虹（旧光环 halo-c 色系） */
+  --ripple-core: 246 165 255; /* 亮粉热芯 */
+}
+/* 脚踩凹陷感（第六轮 2026-12-05 用户「光环有一点向下凹陷 脚踩在上面 突出质感」）：
+   环内地面轻暗化=被踩凹的盆面。⚠️ 红线（旧光环迭代验证）：暗化必须轻（≤0.18），
+   环内比环外暗一档读作凹、亮 tint 会读成凸台；色用深紫蓝不用灰白 */
+.gender-ripple-dent {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 60%; /* 收在主环线内侧，边缘 78% 处渐隐正好接环线内侧辉光 */
+  aspect-ratio: 10 / 3.4; /* 比主环（10/3）略深一点，盆面感 */
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(
     ellipse closest-side,
-    var(--glow-core) 0%,
-    var(--glow-mid) 46%,
-    transparent 76%
+    rgba(10, 7, 28, 0.16) 0%,
+    rgba(10, 7, 28, 0.13) 40%,
+    rgba(10, 7, 28, 0.08) 62%,
+    transparent 78%
   );
-  mix-blend-mode: screen;
-  filter: blur(10px);
-  z-index: 0;
+  filter: blur(5px);
   pointer-events: none;
-  animation: gender-ground-breathe 8s ease-in-out infinite alternate;
+  animation: gender-dent-breathe 3s ease-in-out infinite;
 }
-.gender-char-boy .gender-ground-glow {
-  transform: translateX(-58%);
-}
-.gender-char-girl .gender-ground-glow {
-  transform: translateX(-42%);
-}
-.gender-char-boy {
-  --glow-core: rgba(110, 240, 255, 0.52);
-  --glow-mid: rgba(54, 232, 255, 0.22);
-}
-.gender-char-girl {
-  --glow-core: rgba(255, 150, 255, 0.52);
-  --glow-mid: rgba(216, 92, 255, 0.22);
-}
-@keyframes gender-ground-breathe {
-  from {
+@keyframes gender-dent-breathe {
+  0%,
+  100% {
     opacity: 0.75;
-    scale: 0.94 0.94;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.gender-ripple i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  /* 仅描边：中心全透明。双线质感=内侧回声细线（76%）+ 主亮线（90%，热芯=光泽），
+     加深版：环带更宽、alpha 整体上调（配合容器 blur 成软边） */
+  background: radial-gradient(
+    ellipse closest-side,
+    transparent 0%,
+    transparent 68%,
+    rgb(var(--ripple-c) / 0.5) 76%,
+    transparent 81%,
+    rgb(var(--ripple-c) / 0.65) 85%,
+    rgb(var(--ripple-core) / 1) 90%,
+    rgb(var(--ripple-c) / 0.72) 95%,
+    rgb(var(--ripple-c) / 0.2) 99%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 7px 2px rgb(var(--ripple-core) / 0.95),
+    0 0 24px 6px rgb(var(--ripple-c) / 0.75);
+  animation: gender-ripple-run 4.8s linear infinite;
+}
+/* 环带上的固定高光弧段（光泽，不旋转）：conic 两段亮斑，radial mask 限在主环线 */
+.gender-ripple i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 30deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(255, 255, 255, 0.55) 65deg,
+    rgba(255, 255, 255, 0) 150deg,
+    rgba(255, 255, 255, 0.3) 235deg,
+    rgba(255, 255, 255, 0) 330deg
+  );
+  -webkit-mask: radial-gradient(
+    ellipse closest-side,
+    transparent 0 83%,
+    #000 88% 94%,
+    transparent 99%
+  );
+  mask: radial-gradient(
+    ellipse closest-side,
+    transparent 0 83%,
+    #000 88% 94%,
+    transparent 99%
+  );
+}
+.gender-ripple i:nth-child(1) {
+  --ripple-to: 1.3;
+  animation-delay: 0s;
+}
+.gender-ripple i:nth-child(2) {
+  --ripple-to: 0.85;
+  animation-delay: -1.6s;
+}
+.gender-ripple i:nth-child(3) {
+  --ripple-to: 1.08;
+  animation-delay: -3.2s;
+}
+@keyframes gender-ripple-run {
+  from {
+    transform: scale(0.15);
+    opacity: 1;
   }
   to {
+    transform: scale(var(--ripple-to, 1.3));
+    opacity: 0;
+  }
+}
+@keyframes gender-ripple-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
     opacity: 1;
-    scale: 1.06 1.06;
+  }
+}
+/* 选中瞬间：整组环轻微下沉定格=脚踩进光面的重量感（每次切换重播；
+   transform 与 breathe 的 opacity 分属不同属性，可并列动画） */
+.gender-char-btn.is-on .gender-ripple {
+  animation:
+    gender-ripple-breathe 3s ease-in-out infinite,
+    gender-ripple-settle 1.1s cubic-bezier(0.22, 0.61, 0.36, 1) 1 both;
+}
+@keyframes gender-ripple-settle {
+  from {
+    transform: translate(-50%, -45%) scale(1.05);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+/* 地面倒影：同一涟漪系统垂直镜像+压扁（scaleY -0.55）向地面下方透出，
+   透明度减半（0.35~0.5，与主涟漪同呼吸周期 3s）、再糊一档，同相位同步动 */
+.gender-ripple-reflection {
+  transform: translate(-50%, -50%) scaleY(-0.55);
+  filter: blur(1.8px); /* 倒影仍比主环糊一档，但同步收锐 */
+  animation: gender-ripple-breathe-half 3s ease-in-out infinite;
+}
+@keyframes gender-ripple-breathe-half {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+/* 减少动态偏好：涟漪停为静态三同心环（大小不一、alpha 递减），倒影半透明保留 */
+@media (prefers-reduced-motion: reduce) {
+  .gender-ripple i:nth-child(1) {
+    transform: scale(1.15);
+    opacity: 0.7;
+  }
+  .gender-ripple i:nth-child(2) {
+    transform: scale(0.6);
+    opacity: 0.45;
+  }
+  .gender-ripple i:nth-child(3) {
+    transform: scale(0.9);
+    opacity: 0.2;
+  }
+  .gender-ripple-reflection {
+    opacity: 0.3;
   }
 }
 

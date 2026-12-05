@@ -209,27 +209,26 @@ export function MoodSelectScreen({
                 backgroundImage: `url(${isBoy ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
               }}
             />
-            {/* 烘焙体外光环层（scripts/bake-glow.mjs 生成）：柔和贴体光晕 + 细腻星光
-                直接画在画面里，与本体同画布同帧数逐像素对齐，选中时缓慢淡入。
-                A 组常驻并缓慢呼吸；B 组不同撒点布局，16s 缓慢明灭交叉 →
-                星尘呈「缓慢闪烁流动」感。光是图像的一部分——走路每帧光跟着走，
-                缩放/换设备永不错位 */}
-            <span
-              className="gender-char gender-char-glow"
-              style={{
-                backgroundImage: `url(${isBoy ? "/gender/boy-walk-glow.webp?v=7" : "/gender/girl-walk-glow.webp?v=7"})`,
-              }}
-              aria-hidden
-            />
-            <span
-              className="gender-char gender-char-glow2"
-              style={{
-                backgroundImage: `url(${isBoy ? "/gender/boy-walk-glow2.webp?v=7" : "/gender/girl-walk-glow2.webp?v=7"})`,
-              }}
-              aria-hidden
-            />
-            {/* 脚下彩色光池：仅选中人物出现；锚定在人物按钮盒内，跟随人物永不错位 */}
-            {active && <span className="gender-ground-glow" aria-hidden />}
+            {/* 脚下科技涟漪光圈（spec：3 环、4.8s 生命周期、1.6s 生成间隔、
+                半径 0.15→各有大小线性外扩、alpha 1→0 线性淡出、男青蓝/女粉紫、
+                仅描边、呼吸 0.7~1.0/3s）。**仅选中人物出现**
+                （.gender-fx 0.9s 淡入淡出，切换时交叉过渡）；
+                锚定在按钮盒内脚底点，跟随人物永不错位；画在人物层之下，鞋子轻遮远端环边 */}
+            <span className="gender-fx" aria-hidden>
+              {/* 脚踩凹陷感：环内地面轻暗化=凹下去的盆面（暗化必须轻，≤0.18） */}
+              <span className="gender-ripple-dent" aria-hidden />
+              <span className="gender-ripple">
+                <i />
+                <i />
+                <i />
+              </span>
+              {/* 地面倒影：同一涟漪镜像压扁向脚下透出，透明度减半、更糊 */}
+              <span className="gender-ripple gender-ripple-reflection">
+                <i />
+                <i />
+                <i />
+              </span>
+            </span>
             {/* 脚下深色接触阴影：重量感、贴地不飘 */}
             <span className="gender-feet-glow" aria-hidden />
           </button>

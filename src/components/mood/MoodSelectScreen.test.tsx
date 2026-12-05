@@ -1,8 +1,11 @@
 /** @vitest-environment jsdom */
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { MoodSelectScreen } from "./MoodSelectScreen";
+
+// 未开 vitest globals，auto-cleanup 不生效：显式清理，避免多个 render 的 DOM 串场
+afterEach(cleanup);
 
 test("确认选择 stays disabled until a gender is picked", async () => {
   const onConfirm = vi.fn();
@@ -21,7 +24,7 @@ test("确认选择 stays disabled until a gender is picked", async () => {
   expect(onConfirm).toHaveBeenCalledWith("warm");
 });
 
-test("选中发光只在被点的人物身上，且随点击切换", async () => {
+test("身上无光环，脚下涟漪结构完整且光效随选中切换", async () => {
   const user = userEvent.setup();
   const { container } = render(<MoodSelectScreen onConfirm={vi.fn()} />);
 
@@ -30,23 +33,31 @@ test("选中发光只在被点的人物身上，且随点击切换", async () =>
   const boy = screen.getByRole("button", { name: "男生" });
   const girl = screen.getByRole("button", { name: "女生" });
 
-  // 刚进入：无人处于选中发光态，也没有脚下光池
+  // 身上的光环已整体移除：任何状态下都没有烘焙光晕层
+  expect(boy.querySelector(".gender-char-glow")).toBeNull();
+  expect(girl.querySelector(".gender-char-glow")).toBeNull();
+
+  // 结构完整：两人各有一组涟漪光效（主涟漪 3 环 + 地面倒影 3 环），
+  // 可见性由 .gender-fx 层的 CSS（.is-on → opacity 1）控制，DOM 常驻
+  for (const btn of [boy, girl]) {
+    expect(btn.querySelector(".gender-fx")).not.toBeNull();
+    expect(
+      btn.querySelectorAll(".gender-ripple:not(.gender-ripple-reflection) > i").length,
+    ).toBe(3);
+    expect(btn.querySelectorAll(".gender-ripple-reflection > i").length).toBe(3);
+  }
+
+  // 刚进入：无人选中（is-on 都为 false → .gender-fx opacity 0 → 无光效）
   expect(boy.classList.contains("is-on")).toBe(false);
   expect(girl.classList.contains("is-on")).toBe(false);
-  expect(boy.querySelector(".gender-ground-glow")).toBeNull();
-  expect(girl.querySelector(".gender-ground-glow")).toBeNull();
 
-  // 选中男生：男生点亮（is-on → drop-shadow 轮廓发光）+ 脚下光池，女生没有
+  // 选中男生：只有男生点亮（is-on → 涟漪淡入）
   await user.click(boy);
   expect(boy.classList.contains("is-on")).toBe(true);
   expect(girl.classList.contains("is-on")).toBe(false);
-  expect(boy.querySelector(".gender-ground-glow")).not.toBeNull();
-  expect(girl.querySelector(".gender-ground-glow")).toBeNull();
 
-  // 切换选中女生：发光与光池随之切换到女生，男生熄灭
+  // 切换选中女生：is-on 随点击切换 → 光效交叉过渡到女生
   await user.click(girl);
   expect(boy.classList.contains("is-on")).toBe(false);
   expect(girl.classList.contains("is-on")).toBe(true);
-  expect(boy.querySelector(".gender-ground-glow")).toBeNull();
-  expect(girl.querySelector(".gender-ground-glow")).not.toBeNull();
 });
