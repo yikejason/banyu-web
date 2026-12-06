@@ -44,6 +44,7 @@ export default function HomePage() {
           figureSrc={doll?.src ?? figure?.src}
           figureLabel={doll?.label ?? figure?.label}
           figureRing={doll?.ring}
+          character={companionId === "tender" ? "girl" : companionId ? "boy" : null}
           traces={history.slice(0, 8).map((record) => ({
             id: record.id,
             hue: record.visual.hue,

@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { mapEmotion } from "@/lib/emotion/mapEmotion";
+import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
 import { PlanetView } from "./PlanetView";
 
 test("history traces appear as named orbit lights", () => {
@@ -16,14 +17,65 @@ test("history traces appear as named orbit lights", () => {
   expect(screen.getByText("静海")).toBeTruthy();
 });
 
-test("mood companion stands on the planet", () => {
+test("doll orb still renders as the floating companion image", () => {
   render(
     <PlanetView
       visual={mapEmotion({ intensity: 3, kind: "joy" })}
-      figureSrc="/companions/warm.png"
-      figureLabel="暖光"
+      figureSrc="/dolls/chengguang.png"
+      figureLabel="澄光"
     />,
   );
 
-  expect(screen.getByRole("img", { name: "暖光" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "澄光" })).toBeTruthy();
+});
+
+test("mood character joins with the ripple stack and follows the planet mood family", () => {
+  const { container, unmount } = render(
+    <PlanetView
+      visual={mapEmotion({ intensity: 3, kind: "joy" })}
+      character="boy"
+    />,
+  );
+
+  const figure = container.querySelector(".planet-figure");
+  expect(figure).toBeTruthy();
+  // 暖光(joy, hue 48) → 金色系；男生走路帧 + 涟漪/星星全套在场
+  expect(figure!.className).toContain("mood-gold");
+  expect(figure!.className).toContain("pl-char-boy");
+  expect(figure!.querySelectorAll(".gender-ripple i").length).toBe(6); // 主环 3 + 倒影 3
+  expect(figure!.querySelector(".gender-ripple-stars")).toBeTruthy();
+  expect(figure!.querySelector(".gender-ripple-dent")).toBeTruthy();
+  unmount();
+
+  const { container: girlContainer } = render(
+    <PlanetView
+      visual={mapEmotion({ intensity: 3, kind: "sad" })} // 潮汐 hue 230 → 蓝色系
+      character="girl"
+    />,
+  );
+  const girlFigure = girlContainer.querySelector(".planet-figure");
+  expect(girlFigure!.className).toContain("mood-blue");
+  expect(girlFigure!.className).toContain("pl-char-girl");
+});
+
+test("no character renders without a companion", () => {
+  const { container } = render(
+    <PlanetView visual={mapEmotion({ intensity: 3, kind: "joy" })} />,
+  );
+
+  expect(container.querySelector(".planet-figure")).toBeNull();
+});
+
+test("mood family mapping covers the hue wheel", () => {
+  expect(moodFamilyForHue(48)).toBe("gold");
+  expect(moodFamilyForHue(30)).toBe("gold");
+  expect(moodFamilyForHue(200)).toBe("blue");
+  expect(moodFamilyForHue(230)).toBe("blue");
+  expect(moodFamilyForHue(12)).toBe("red");
+  expect(moodFamilyForHue(320)).toBe("red");
+  // 环绕边界
+  expect(moodFamilyForHue(0)).toBe("red");
+  expect(moodFamilyForHue(25)).toBe("gold");
+  expect(moodFamilyForHue(75)).toBe("blue");
+  expect(moodFamilyForHue(315)).toBe("red");
 });

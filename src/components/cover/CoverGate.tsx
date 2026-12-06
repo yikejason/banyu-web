@@ -8,19 +8,17 @@ import { setMoodCompanion } from "@/lib/mood/companion";
 import { ensureDeviceVault } from "@/lib/storage/vault";
 import { useEffect, useState } from "react";
 
-const COVER_SESSION_KEY = "banyu-cover-entered";
-
 type Gate = "cover" | "mood" | "doll" | "app";
 
+/* 2026-12-07 用户「点击刷新希望回到首页 而不是还是在这3个tab页」：
+   移除原 sessionStorage 跳过逻辑（banyu-cover-entered），每次进入/刷新
+   都从封面首页开始走完整流程（首页 → 选人物 → 选娃娃 → 应用） */
 export function CoverGate({ children }: { children: React.ReactNode }) {
   const [gate, setGate] = useState<Gate>("cover");
   const [ready, setReady] = useState(false);
   const [entering, setEntering] = useState(false);
 
   useEffect(() => {
-    if (sessionStorage.getItem(COVER_SESSION_KEY) === "1") {
-      setGate("app");
-    }
     ensureDeviceVault()
       .then(() => setReady(true))
       .catch(() => setReady(true));
@@ -55,7 +53,6 @@ export function CoverGate({ children }: { children: React.ReactNode }) {
       <DollSelectScreen
         onConfirm={(id) => {
           setDoll(id);
-          sessionStorage.setItem(COVER_SESSION_KEY, "1");
           setGate("app");
         }}
       />

@@ -1,6 +1,6 @@
 import type { EmotionInput, EmotionKind, PlanetVisual } from "./types";
 
-const KIND_VISUAL: Record<
+export const KIND_VISUAL: Record<
   EmotionKind,
   Pick<PlanetVisual, "hue" | "weather" | "companion" | "label">
 > = {

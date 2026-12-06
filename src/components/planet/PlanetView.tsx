@@ -1,6 +1,8 @@
 "use client";
 
 import type { PlanetVisual } from "@/lib/emotion/types";
+import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
+import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
 import type { CSSProperties } from "react";
 
 export type PlanetTrace = {
@@ -17,6 +19,7 @@ export function PlanetView({
   figureSrc,
   figureLabel,
   figureRing,
+  character,
 }: {
   visual: PlanetVisual;
   traces?: PlanetTrace[];
@@ -25,10 +28,13 @@ export function PlanetView({
   figureSrc?: string;
   figureLabel?: string;
   figureRing?: string;
+  character?: "boy" | "girl" | null;
 }) {
   const fill = `hsl(${visual.hue} ${visual.chroma}% ${46 - visual.glow * 6}%)`;
   const glow = 0.35 + visual.glow * 0.55;
   const gid = `planet-${visual.hue}-${visual.weather}`;
+  // 心情光圈三色系：蓝=忧伤 / 金=平稳 / 红=愤怒（跟随选中星球色相）
+  const moodFamily = moodFamilyForHue(visual.hue);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -86,9 +92,10 @@ export function PlanetView({
             <circle cx="138" cy="106" r="50" fill="#0d0a16" opacity="0.55" />
           )}
         </svg>
+        {/* 娃娃球（澄光/蓝漠/赤焰）：缩小悬浮在星球左上（伴月位），底部中央让给心情人物 */}
         {figureSrc && (
           <span
-            className="orb-halo orb3d pointer-events-none absolute bottom-[6%] left-1/2 z-10 block h-[46%] aspect-[8/7] -translate-x-1/2"
+            className="orb-halo orb3d pointer-events-none absolute left-[8%] top-[2%] z-10 block h-[30%] aspect-[8/7]"
             style={figureRing ? ({ "--ring": figureRing } as CSSProperties) : undefined}
           >
             <span className="orb3d-precess orb3d-precess-dashed" aria-hidden>
@@ -118,6 +125,41 @@ export function PlanetView({
             </span>
             <span className="orb-spark orb-spark-1" aria-hidden />
             <span className="orb-spark orb-spark-2" aria-hidden />
+          </span>
+        )}
+        {/* 心情人物（星球页版性别页小人）：按用户性别单人常驻，站在星球底部中央；
+            脚下科技涟漪光圈复用性别页 .gender-ripple 系统，颜色随选中星球
+            三色系变化（.mood-blue/.mood-gold/.mood-red 作用域变量）。
+            fx 层 key=family：切换星球重挂载 → 涟漪重播 settle 下沉定格；
+            星星层不参与 remount（颜色走 CSS 变量，换色零 diff） */}
+        {character && (
+          <span
+            aria-hidden
+            className={`planet-figure pointer-events-none absolute bottom-0 left-1/2 z-10 block h-[55%] -translate-x-1/2 mood-${moodFamily} ${
+              character === "boy" ? "pl-char-boy" : "pl-char-girl"
+            }`}
+          >
+            <span
+              className="gender-char"
+              style={{
+                backgroundImage: `url(${character === "boy" ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
+              }}
+            />
+            <span className="gender-fx" aria-hidden key={moodFamily}>
+              <span className="gender-ripple-dent" aria-hidden />
+              <span className="gender-ripple">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="gender-ripple gender-ripple-reflection">
+                <i />
+                <i />
+                <i />
+              </span>
+            </span>
+            <GenderRippleStars />
+            <span className="gender-feet-glow" aria-hidden />
           </span>
         )}
         {traces.slice(0, 8).map((trace, i) => {
