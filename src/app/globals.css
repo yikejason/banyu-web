@@ -1981,6 +1981,9 @@ body {
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.9s ease;
+  /* v26 切换卡顿优化：预提升合成层，0.9s 交叉淡入淡出走 GPU 合成，
+     不在切换瞬间重栅格化整层（涟漪 filter+星星 blend/clip 都很贵） */
+  will-change: opacity;
 }
 .gender-char-btn.is-on .gender-fx {
   opacity: 1;
@@ -2006,20 +2009,28 @@ body {
 .gender-char-boy {
   --ripple-c: 0 90 230; /* 青蓝深版（110 240 255 → 60 190 255 → 25 150 250 → 10 112 235 → 现值，四轮加深） */
   --ripple-core: 60 140 240; /* 白青热芯（随环色同步压深） */
-  /* v18 星光单色系（2026-12-06「颜色太乱 白粉蓝紫都有」→ 单色；v17 用户「还没有
-     颜色」→ 本轮回饱和到清晰可见的蓝）：只此一族不再混色；--star-hi 仅作中心
-     白热星芒点，本体色相由 --star-c 扛 */
+  /* v27 星星渲染降载（手机切换卡顿）：星星+辉光整体预烘焙成 SVG data-URI 背景
+     （三档 s/m/l：s=纯星形 / m=星形+微光晕 / l=星形+强光晕），替代 v24 的
+     clip-path+drop-shadow（每颗一个遮罩面+一个滤镜离屏面，170 颗×2 人在手机上
+     切换瞬间栅格化爆炸）。形状/配色与 v24 完全一致，颜色烘进 URI；
+     --star-c/--star-hi 仅作色板备注（与 URI 内 rgb 值保持同步） */
   --star-c: 120 195 255;
   --star-hi: 215 236 255;
+  --star-svg-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(215,236,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(120,195,255)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(120,195,255)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 50 12 L 56.8 43.2 L 88 50 L 56.8 56.8 L 50 88 L 43.2 56.8 L 12 50 L 43.2 43.2 Z' fill='url(%23s)'/%3E%3C/svg%3E");
+  --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(120,195,255)' stop-opacity='0.26'/%3E%3Cstop offset='55%25' stop-color='rgb(120,195,255)' stop-opacity='0.1'/%3E%3Cstop offset='100%25' stop-color='rgb(120,195,255)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(215,236,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(120,195,255)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(120,195,255)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
+  --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(120,195,255)' stop-opacity='0.42'/%3E%3Cstop offset='55%25' stop-color='rgb(120,195,255)' stop-opacity='0.17'/%3E%3Cstop offset='100%25' stop-color='rgb(120,195,255)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(215,236,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(120,195,255)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(120,195,255)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
 }
 .gender-char-girl {
   --ripple-c: 108 12 235; /* 粉紫霓虹深版（222 140 255 → 195 100 255 → 160 55 250 → 128 28 238 → 现值，四轮加深） */
   --ripple-core: 158 40 245; /* 亮粉热芯（随环色同步压深） */
-  /* v26 星色贴环（2026-12-06 用户「女生的星星颜色偏白 不协调」：187 145 255
-     淡薰衣草+238 224 255 近白星心读作偏白 → 压回环 108 12 235 同族亮紫，
-     星心也染紫不再近白；男生星色 120 195 255 与环协调被认可，未动） */
+  /* v27 星形+辉光 SVG data-URI（女孩紫系=v26 贴环色 165 85 250，见男孩块注释）；
+     v26 备注：187 145 255 淡薰衣草+238 224 255 近白星心曾被否「偏白不协调」，
+     改色时同步更新 URI 内 rgb 与这里两个备注值 */
   --star-c: 165 85 250;
   --star-hi: 219 186 255;
+  --star-svg-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(219,186,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(165,85,250)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(165,85,250)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 50 12 L 56.8 43.2 L 88 50 L 56.8 56.8 L 50 88 L 43.2 56.8 L 12 50 L 43.2 43.2 Z' fill='url(%23s)'/%3E%3C/svg%3E");
+  --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(165,85,250)' stop-opacity='0.26'/%3E%3Cstop offset='55%25' stop-color='rgb(165,85,250)' stop-opacity='0.1'/%3E%3Cstop offset='100%25' stop-color='rgb(165,85,250)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(219,186,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(165,85,250)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(165,85,250)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
+  --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(165,85,250)' stop-opacity='0.42'/%3E%3Cstop offset='55%25' stop-color='rgb(165,85,250)' stop-opacity='0.17'/%3E%3Cstop offset='100%25' stop-color='rgb(165,85,250)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(219,186,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(165,85,250)' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='rgb(165,85,250)' stop-opacity='0.8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
 }
 /* 脚踩凹陷感（第六轮 2026-12-05 用户「光环有一点向下凹陷 脚踩在上面 突出质感」）：
    环内地面轻暗化=被踩凹的盆面。⚠️ 红线（旧光环迭代验证）：暗化必须轻（≤0.18），
@@ -2140,14 +2151,35 @@ body {
   mix-blend-mode: screen;
   opacity: 0;
   transition: opacity 0.9s ease;
+  will-change: opacity; /* v26 同 .gender-fx：预提升合成层防切换重栅格 */
 }
 .gender-char-btn.is-on .gender-ripple-stars {
   opacity: 1;
 }
+/* v26 切换卡顿优化：未选中按钮的星星/涟漪动画全部暂停（层是 opacity 0 不可见，
+   但 170 颗星 twinkle + 漂浮 + 6 条环 run 都在空烧合成器；暂停后切换只唤醒
+   当前方，且暂停相位不可见、视觉无差） */
+.gender-char-btn:not(.is-on) .gender-star,
+.gender-char-btn:not(.is-on) .gender-ripple i {
+  animation-play-state: paused;
+}
 .gender-star {
   position: absolute;
-  border-radius: 50%;
   transform: translate(-50%, -50%);
+  /* v27：星星=SVG data-URI 背景（星形+辉光烘焙在一起，零 clip-path 零 filter）；
+     尺寸档位由组件挂 --s/--m/--l 类，图与辉光占比三档各烘 */
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+.gender-star--s {
+  background-image: var(--star-svg-s);
+}
+.gender-star--m {
+  background-image: var(--star-svg-m);
+}
+.gender-star--l {
+  background-image: var(--star-svg-l);
 }
 .gender-star--fl {
   will-change: transform;
