@@ -222,9 +222,6 @@ export function MoodSelectScreen({
                 <i />
                 <i />
                 <i />
-                {/* 中心光圈细碎星光（规格见 GenderRippleStars.tsx）：叠在环晕上层，
-                    半径锁内圈不碰外环；倒影不加保持柔净 */}
-                <GenderRippleStars />
               </span>
               {/* 地面倒影：同一涟漪镜像压扁向脚下透出，透明度减半、更糊 */}
               <span className="gender-ripple gender-ripple-reflection">
@@ -233,6 +230,10 @@ export function MoodSelectScreen({
                 <i />
               </span>
             </span>
+            {/* 星星层（v25 提到人物之上、环绕脚周围）：z-index 2 > 人物 z1，
+                与涟漪同鞋底线锚点（规格见 GenderRippleStars.tsx）；
+                选中门控在 globals.css（.gender-ripple-stars 同款 0.9s 过渡） */}
+            <GenderRippleStars />
             {/* 脚下深色接触阴影：重量感、贴地不飘 */}
             <span className="gender-feet-glow" aria-hidden />
           </button>

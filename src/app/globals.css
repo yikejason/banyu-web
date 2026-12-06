@@ -2006,10 +2006,20 @@ body {
 .gender-char-boy {
   --ripple-c: 0 90 230; /* 青蓝深版（110 240 255 → 60 190 255 → 25 150 250 → 10 112 235 → 现值，四轮加深） */
   --ripple-core: 60 140 240; /* 白青热芯（随环色同步压深） */
+  /* v18 星光单色系（2026-12-06「颜色太乱 白粉蓝紫都有」→ 单色；v17 用户「还没有
+     颜色」→ 本轮回饱和到清晰可见的蓝）：只此一族不再混色；--star-hi 仅作中心
+     白热星芒点，本体色相由 --star-c 扛 */
+  --star-c: 120 195 255;
+  --star-hi: 215 236 255;
 }
 .gender-char-girl {
   --ripple-c: 108 12 235; /* 粉紫霓虹深版（222 140 255 → 195 100 255 → 160 55 250 → 128 28 238 → 现值，四轮加深） */
   --ripple-core: 158 40 245; /* 亮粉热芯（随环色同步压深） */
+  /* v26 星色贴环（2026-12-06 用户「女生的星星颜色偏白 不协调」：187 145 255
+     淡薰衣草+238 224 255 近白星心读作偏白 → 压回环 108 12 235 同族亮紫，
+     星心也染紫不再近白；男生星色 120 195 255 与环协调被认可，未动） */
+  --star-c: 165 85 250;
+  --star-hi: 219 186 255;
 }
 /* 脚踩凹陷感（第六轮 2026-12-05 用户「光环有一点向下凹陷 脚踩在上面 突出质感」）：
    环内地面轻暗化=被踩凹的盆面。⚠️ 红线（旧光环迭代验证）：暗化必须轻（≤0.18），
@@ -2111,18 +2121,28 @@ body {
    三轮迭代（v1 环内贴地尘 / v2 圆点漂浮 / v3 方点+菱形+十字星碎颗粒）均被否，
    参数与红线存档在项目记忆，别主动再加回 */
 
-/* 中心光圈细碎星光（2026-12-07 用户按 canvas 伪代码规格重启，GenderRippleStars.tsx 生成
-   130 颗确定性粒子）：柔和圆形软边星点（radial-gradient 内联，无硬边）、
-   白 #ffffff/淡蓝 #b0e0ff/淡紫 #e0c8ff 三色、亮度密度向圆心梯度集中
-   （半径锁 0.12~0.42 归一化=内圈区，不碰 ~0.89 处的外圈淡蓝环线）、
-   部分带微弱径向辉光（box-shadow，blur≤8px）、少量闪烁（22%）；
-   整层 opacity 0.9 + 容器 screen 混合/blur(0.3px) 继承=二次元通透朦胧；
-   粒子是 span 不是 i——.gender-ripple i 是环带专属选择器 */
+/* 中心光圈细碎星光 v25（2026-12-06 用户「星星在光圈底下 放到光圈上面来
+   环绕着人的脚周围」）：星星层从 .gender-fx（z0，人物 z1 之下）拎出，成为按钮
+   直接子层 z-index 2=人物之上、环与倒影之上；几何与 .gender-ripple 同款锚点
+   （left 50%/top 100%=鞋底线、width 100%、aspect 10/3、translate -50%,-50%）。
+   ⚠️ 本层绝不加呼吸 animation——opacity 被 is-on 门控 transition 占用
+   （running animation 会覆盖同属性 transition，见 .gender-fx 教训）；
+   选中门控同款 0.9s 淡入淡出。粒子是 span 不是 i——.gender-ripple i 是环带专属 */
 .gender-ripple-stars {
   position: absolute;
-  inset: 0;
-  mix-blend-mode: screen;
+  left: 50%;
+  top: 100%;
+  width: 100%;
+  aspect-ratio: 10 / 3;
+  transform: translate(-50%, -50%);
+  z-index: 2;
   pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.gender-char-btn.is-on .gender-ripple-stars {
+  opacity: 1;
 }
 .gender-star {
   position: absolute;
@@ -2132,13 +2152,14 @@ body {
 .gender-star--fl {
   will-change: transform;
 }
+/* v24：闪耀加深（1→0.35，原 0.55）+ 组件内周期提到 2.6~6s——「闪耀一点」 */
 @keyframes twinkle {
   0%,
   100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.55;
+    opacity: 0.35;
   }
 }
 /* 漂浮动画（v15，13% 粒子）：缓缓上浮 9px 再回落；⚠️ 动画 transform 会覆盖
