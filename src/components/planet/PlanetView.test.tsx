@@ -14,19 +14,18 @@ test("history traces appear as named orbit lights", () => {
   );
 
   expect(screen.getByRole("button", { name: "暖光" })).toBeTruthy();
-  expect(screen.getByText("静海")).toBeTruthy();
+  // 情绪文字（暖光/静海等）已从画面移除（2026-12-07 用户要求），只留在轨迹圆点的 title 里
+  expect(screen.queryByText("静海")).toBeNull();
 });
 
-test("doll orb still renders as the floating companion image", () => {
-  render(
-    <PlanetView
-      visual={mapEmotion({ intensity: 3, kind: "joy" })}
-      figureSrc="/dolls/chengguang.png"
-      figureLabel="澄光"
-    />,
+test("doll orb was removed from the planet stage", () => {
+  // 2026-12-07 用户要求去掉能量球：无论从娃娃选择还是男女选择进入都不渲染
+  const { container } = render(
+    <PlanetView visual={mapEmotion({ intensity: 3, kind: "joy" })} />,
   );
 
-  expect(screen.getByRole("img", { name: "澄光" })).toBeTruthy();
+  expect(container.querySelector(".orb-halo")).toBeNull();
+  expect(container.querySelector(".energy-orb")).toBeNull();
 });
 
 test("mood character joins with the ripple stack and follows the planet mood family", () => {

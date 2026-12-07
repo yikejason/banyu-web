@@ -3,7 +3,6 @@
 import type { PlanetVisual } from "@/lib/emotion/types";
 import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
 import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
-import type { CSSProperties } from "react";
 
 export type PlanetTrace = {
   id: string;
@@ -16,18 +15,12 @@ export function PlanetView({
   traces = [],
   activeId,
   onSelect,
-  figureSrc,
-  figureLabel,
-  figureRing,
   character,
 }: {
   visual: PlanetVisual;
   traces?: PlanetTrace[];
   activeId?: string;
   onSelect?: (id: string) => void;
-  figureSrc?: string;
-  figureLabel?: string;
-  figureRing?: string;
   character?: "boy" | "girl" | null;
 }) {
   const fill = `hsl(${visual.hue} ${visual.chroma}% ${46 - visual.glow * 6}%)`;
@@ -37,7 +30,9 @@ export function PlanetView({
   const moodFamily = moodFamilyForHue(visual.hue);
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    /* flex 拉伸链取高度（h-full 百分比在 min-h 派生高度链上会解析失败）；
+       根容器铺满标题以下的剩余空间，人物放大到接近占满下半部分 */
+    <div className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-4">
       <div className="relative h-72 w-72 md:h-80 md:w-80">
         <div
           className="planet-aura pointer-events-none absolute inset-[12%] rounded-full"
@@ -92,76 +87,8 @@ export function PlanetView({
             <circle cx="138" cy="106" r="50" fill="#0d0a16" opacity="0.55" />
           )}
         </svg>
-        {/* 娃娃球（澄光/蓝漠/赤焰）：缩小悬浮在星球左上（伴月位），底部中央让给心情人物 */}
-        {figureSrc && (
-          <span
-            className="orb-halo orb3d pointer-events-none absolute left-[8%] top-[2%] z-10 block h-[30%] aspect-[8/7]"
-            style={figureRing ? ({ "--ring": figureRing } as CSSProperties) : undefined}
-          >
-            <span className="orb3d-precess orb3d-precess-dashed" aria-hidden>
-              <span className="orb3d-ring orb3d-ring-a" aria-hidden />
-              <span className="orb3d-ring orb3d-ring-b" aria-hidden />
-              <span className="orb3d-ring orb3d-ring-c" aria-hidden />
-            </span>
-            <span className="orb3d-body">
-              <img
-                src={figureSrc}
-                alt={figureLabel ?? ""}
-                className="energy-orb h-full w-auto object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.45)]"
-              />
-              <span
-                className="orb-sheen"
-                aria-hidden
-                style={
-                  {
-                    maskImage: `url(${figureSrc})`,
-                    WebkitMaskImage: `url(${figureSrc})`,
-                    maskSize: "contain",
-                    maskPosition: "center bottom",
-                    maskRepeat: "no-repeat",
-                  } as CSSProperties
-                }
-              />
-            </span>
-            <span className="orb-spark orb-spark-1" aria-hidden />
-            <span className="orb-spark orb-spark-2" aria-hidden />
-          </span>
-        )}
-        {/* 心情人物（星球页版性别页小人）：按用户性别单人常驻，站在星球底部中央；
-            脚下科技涟漪光圈复用性别页 .gender-ripple 系统，颜色随选中星球
-            三色系变化（.mood-blue/.mood-gold/.mood-red 作用域变量）。
-            fx 层 key=family：切换星球重挂载 → 涟漪重播 settle 下沉定格；
-            星星层不参与 remount（颜色走 CSS 变量，换色零 diff） */}
-        {character && (
-          <span
-            aria-hidden
-            className={`planet-figure pointer-events-none absolute bottom-0 left-1/2 z-10 block h-[55%] -translate-x-1/2 mood-${moodFamily} ${
-              character === "boy" ? "pl-char-boy" : "pl-char-girl"
-            }`}
-          >
-            <span
-              className="gender-char"
-              style={{
-                backgroundImage: `url(${character === "boy" ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
-              }}
-            />
-            <span className="gender-fx" aria-hidden key={moodFamily}>
-              <span className="gender-ripple-dent" aria-hidden />
-              <span className="gender-ripple">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="gender-ripple gender-ripple-reflection">
-                <i />
-                <i />
-                <i />
-              </span>
-            </span>
-            <GenderRippleStars />
-            <span className="gender-feet-glow" aria-hidden />
-          </span>
-        )}
+        {/* 娃娃球（能量球）已移除（2026-12-07 用户要求）：无论从娃娃选择还是
+            男女选择进入，星球页不再渲染能量球及其旋转环 */}
         {traces.slice(0, 8).map((trace, i) => {
           const angle = (i / Math.max(traces.length, 8)) * Math.PI * 2 - Math.PI / 2;
           const left = 50 + 38 * Math.cos(angle);
@@ -186,7 +113,51 @@ export function PlanetView({
           );
         })}
       </div>
-      <p className="text-xl font-medium tracking-wide text-on-surface">{visual.label}</p>
+      {/* 心情人物（2026-12-07 参考视频改版）：放大到接近占满下半部分、静止站立
+          （男生=视频抠图 boy-stand.png，女生=girl.png），带轻微左右偏移呼吸感；
+          脚下涟漪复用性别页 .gender-ripple 系统，颜色随情绪三色系变化
+          （.mood-blue/.mood-gold/.mood-red），fx key=family 切星球重播 settle */}
+      {character && (
+        <span
+          aria-hidden
+          className={`planet-figure pointer-events-none absolute bottom-0 left-1/2 z-10 block h-[90%] -translate-x-1/2 mood-${moodFamily} ${
+            character === "boy" ? "pl-char-boy" : "pl-char-girl"
+          }`}
+        >
+          {/* 轮廓光层（2026-12-07）：同形剪影置于人物身后，小半径 drop-shadow
+              只贴轮廓不填两腿间隙；金+白双色，透明度闪烁（像星光呼吸）。
+              背景与人物同用走路序列帧，逐帧同步跟随 */}
+          <span
+            aria-hidden
+            className="planet-char-rim"
+            style={{
+              backgroundImage: `url(${character === "boy" ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
+            }}
+          />
+          <span
+            className="gender-char"
+            style={{
+              backgroundImage: `url(${character === "boy" ? "/gender/boy-walk.webp?v=2" : "/gender/girl-walk.webp?v=2"})`,
+            }}
+          />
+          <span className="gender-fx" aria-hidden key={moodFamily}>
+            <span className="gender-ripple-dent" aria-hidden />
+            <span className="gender-ripple">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="gender-ripple gender-ripple-reflection">
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+          <GenderRippleStars />
+          <span className="gender-feet-glow" aria-hidden />
+        </span>
+      )}
+      {/* 情绪文字（暖光等）已去掉（2026-12-07 用户要求） */}
     </div>
   );
 }

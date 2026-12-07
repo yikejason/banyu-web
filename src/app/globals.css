@@ -129,6 +129,12 @@ body {
   color: var(--md-sys-color-on-surface);
 }
 
+/* 星球页专属背景（2026-12-07）：山川夜景图替换纯色渐变；
+   闪烁星星是 DOM 点（Starfield 组件），不受影响继续叠加在图上 */
+.planet-scene-mountain {
+  background: url("/planet-mountain.jpg") center bottom / cover no-repeat;
+}
+
 .planet-glass {
   background: color-mix(in srgb, white 8%, transparent);
   backdrop-filter: blur(22px);
@@ -2420,17 +2426,106 @@ body {
      改色必须同步改 URI 内 rgb 值。容器定位/尺寸在 PlanetView.tsx 用
      Tailwind（absolute bottom-0 left-1/2 h-[55%]），这里只管内部。 */
 .planet-figure .gender-char {
-  filter: brightness(1.02) saturate(1.02)
-    drop-shadow(0 0 1px rgba(226, 232, 255, 0.35))
-    drop-shadow(0 0 5px rgba(164, 178, 255, 0.16));
+  /* 人物静止（2026-12-07 参考视频）：站立原图定格 + 轻微左右摇曳；
+     轮廓光收得很淡很小半径（用户「很淡 加一点白色」），主轮廓光在
+     .planet-char-rim 描边层上（带闪烁） */
+  animation: planet-char-sway 6s ease-in-out infinite alternate;
+  filter:
+    brightness(1.02) saturate(1.02)
+    drop-shadow(0 0 2px rgb(var(--ripple-core) / 0.45))
+    drop-shadow(0 0 2px rgba(255, 255, 255, 0.4));
+}
+/* 入场踏步（2026-12-07 用户「进场往前踏一步 动作慢一点 然后静止有一点偏移」）：
+   走路序列帧从帧 0 缓慢踏到帧 4（最像站立的并腿帧）后定格，
+   摇曳延迟到踏步结束后再起；rim 描边层同帧同步 */
+.planet-figure {
+  transform-origin: 50% 100%;
+  animation: planet-figure-step-in 1.8s cubic-bezier(0.3, 0.6, 0.35, 1) 1 both;
+}
+@keyframes planet-figure-step-in {
+  from {
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
 }
 .pl-char-boy .gender-char {
+  /* 星球页用性别页同款走路序列帧（男生 14 帧 / 340x710 画布）：
+     进场帧 0→4 缓慢踏一步（steps(4)，每帧 0.45s）定格在并腿站立帧 */
   background-size: 1400% 100%;
-  animation: gender-sprite 1.16667s steps(13) infinite;
+  animation:
+    planet-walk-in-b 1.8s steps(4, end) 1 forwards,
+    planet-char-sway 6s ease-in-out 2s infinite alternate;
 }
 .pl-char-girl .gender-char {
   background-size: 1700% 100%;
-  animation: gender-sprite 1.41667s steps(16) infinite;
+  animation:
+    planet-walk-in-g 1.8s steps(4, end) 1 forwards,
+    planet-char-sway 6s ease-in-out 2s infinite alternate;
+}
+/* 轮廓光层与人物同帧同步：同样的精灵图排布 + 同样的踏步节奏 */
+.pl-char-boy .planet-char-rim {
+  background-size: 1400% 100%;
+  animation: planet-walk-in-b 1.8s steps(4, end) 1 forwards,
+    planet-rim-twinkle 2.8s ease-in-out infinite;
+}
+.pl-char-girl .planet-char-rim {
+  background-size: 1700% 100%;
+  animation: planet-walk-in-g 1.8s steps(4, end) 1 forwards,
+    planet-rim-twinkle 2.8s ease-in-out infinite;
+}
+/* 男生 14 帧：position-x 0→30.77% = 第 1~4 帧；女生 17 帧：0→25% = 第 1~4 帧 */
+@keyframes planet-walk-in-b {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 30.77%;
+  }
+}
+@keyframes planet-walk-in-g {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 25%;
+  }
+}
+/* 轮廓描边层：同形剪影垫在人物身后，金主色+白芯的小半径光只勾轮廓，
+   两腿间隙留黑；透明度闪烁模拟星光（「闪的光那样」） */
+.planet-char-rim {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  background-size: 100% 100%;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 0 2px rgb(var(--ripple-core) / 0.6))
+    drop-shadow(0 0 6px rgb(var(--ripple-c) / 0.32))
+    drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
+  animation: planet-rim-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes planet-rim-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 0.7;
+  }
+  62% {
+    opacity: 0.45;
+  }
+}
+@keyframes planet-char-sway {
+  from {
+    transform: translateX(-5px);
+  }
+  to {
+    transform: translateX(5px);
+  }
 }
 /* 星球页无 is-on：恒亮（压过性别段 .gender-fx / .gender-ripple-stars 的 opacity:0） */
 .planet-figure .gender-fx,
