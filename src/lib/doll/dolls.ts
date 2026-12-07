@@ -1,15 +1,21 @@
 export type DollId = "liujin" | "feiyan" | "jingchuan";
 
+/* 星球三色系（2026-12-08 用户「选择哪个星球，脚下光环和身上能量轮廓就是
+   对应颜色」）：澄光=金橙 / 蓝漠=蓝 / 赤焰=红。星球页 mood-* 类、
+   脚下光环、身上能量轮廓（填充/光带/描边）都按这个 family 走 */
+export type DollFamily = "gold" | "blue" | "red";
+
 export const DOLL_OPTIONS: {
   id: DollId;
   label: string;
   hint: string;
   src: string;
   ring: string;
+  family: DollFamily;
 }[] = [
-    { id: "liujin", label: "澄光", hint: "（常态）", src: "/dolls/chengguang.png", ring: "#f6c86a" },
-    { id: "feiyan", label: "蓝漠", hint: "（忧伤）", src: "/dolls/lanmo.png", ring: "#7ec8ff" },
-    { id: "jingchuan", label: "赤焰", hint: "（愤怒）", src: "/dolls/chiyan.png", ring: "#ff8fa6" },
+    { id: "liujin", label: "澄光", hint: "（常态）", src: "/dolls/chengguang.png", ring: "#f6c86a", family: "gold" },
+    { id: "feiyan", label: "蓝漠", hint: "（忧伤）", src: "/dolls/lanmo.png", ring: "#7ec8ff", family: "blue" },
+    { id: "jingchuan", label: "赤焰", hint: "（愤怒）", src: "/dolls/chiyan.png", ring: "#ff8fa6", family: "red" },
   ];
 
 const KEY = "banyu-doll";
@@ -27,4 +33,10 @@ export function setDoll(id: DollId) {
 
 export function dollById(id: DollId) {
   return DOLL_OPTIONS.find((doll) => doll.id === id)!;
+}
+
+/* 当前所选星球的三色系；SSR/未选择时返回 null（调用方自行回退） */
+export function getDollFamily(): DollFamily | null {
+  const id = getDoll();
+  return id ? dollById(id).family : null;
 }

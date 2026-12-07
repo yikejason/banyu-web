@@ -6,15 +6,20 @@ import { listEmotions } from "@/lib/emotion/repository";
 import { mapEmotion } from "@/lib/emotion/mapEmotion";
 import type { EmotionRecord } from "@/lib/emotion/types";
 import { companionById, getMoodCompanion, type MoodCompanionId } from "@/lib/mood/companion";
+import { getDollFamily, type DollFamily } from "@/lib/doll/dolls";
 import { useEffect, useState } from "react";
 
 export default function HomePage() {
   const [current, setCurrent] = useState<EmotionRecord | null>(null);
   const [history, setHistory] = useState<EmotionRecord[]>([]);
   const [companionId, setCompanionId] = useState<MoodCompanionId | null>(null);
+  const [family, setFamily] = useState<DollFamily | null>(null);
 
   useEffect(() => {
     setCompanionId(getMoodCompanion());
+    // 所选星球的三色系（澄光=金 / 蓝漠=蓝 / 赤焰=红）：脚下光环与身上
+    // 能量轮廓（填充/光带/描边）都跟随它（2026-12-08 用户需求）
+    setFamily(getDollFamily());
     listEmotions().then((list) => {
       setHistory(list);
       setCurrent(list[0] ?? null);
@@ -37,6 +42,7 @@ export default function HomePage() {
         </header>
         <PlanetView
           visual={visual}
+          family={family}
           character={companionId === "tender" ? "girl" : companionId ? "boy" : null}
           traces={history.slice(0, 8).map((record) => ({
             id: record.id,

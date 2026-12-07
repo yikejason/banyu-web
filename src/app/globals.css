@@ -2410,14 +2410,16 @@ body {
 }
 
 /* ===== 星球页心情人物（2026-12-07，参考豆包「心情选择」概念图） =====
-   性别页男/女走路序列帧小人常驻站在星球首页底部中央，脚下复用性别页
+   站立原图小人常驻站在星球首页底部中央，脚下复用性别页
    科技涟漪光圈系统（.gender-ripple 等，见上方性别段，本段零改动它），
    光圈颜色跟随选中星球三色系（src/lib/emotion/moodFamily.ts）：
    蓝=忧伤情绪低落 / 金=情绪平稳自然 / 红=愤怒情绪紧张。
    与性别页的差异：
    ① 单人常驻（按 onboarding 性别），没有 is-on 门控 → fx/星星层恒亮；
-   ② 走路序列帧常驻播放（性别页仅选中播放）；
-   ③ 光圈加宽到人物画布 200%（参考图环明显比人宽），dent 同比 120%；
+   ② 人物 = 站立原图完全静止（2026-12-08 用户「人物先不要移动 固定住」，
+     走路序列帧/踏步/摇曳已整体移除）；
+   ③ 光圈宽度 135%（2026-12-08 用户「光环太大了 延伸到屏幕外面去了」，
+     从 200% 收窄，dent 同比 120%→85%）；
    ④ 倒影用专用镜像 settle 帧——⚠️ 别套用性别页 gender-ripple-settle：
      其 fill:both 的 to 帧 translate(-50%,-50%) scale(1) 会在播完后永久
      抹掉倒影的 scaleY(-0.55) 压扁（动画 fill 覆盖基础 transform）；
@@ -2425,87 +2427,170 @@ body {
      结构与颜色解耦；星星色烘在 SVG data-URI 内（性别页 v27 同方案），
      改色必须同步改 URI 内 rgb 值。容器定位/尺寸在 PlanetView.tsx 用
      Tailwind（absolute bottom-0 left-1/2 h-[55%]），这里只管内部。 */
-.planet-figure .gender-char {
-  /* 人物静止（2026-12-07 参考视频）：站立原图定格 + 轻微左右摇曳；
-     轮廓光收得很淡很小半径（用户「很淡 加一点白色」），主轮廓光在
-     .planet-char-rim 描边层上（带闪烁） */
-  animation: planet-char-sway 6s ease-in-out infinite alternate;
+/* 进场（2026-12-08 用户「人物先不要移动 固定住；淡黄色 很浅的黄色慢慢从
+   下面升到上面 充满人的整个轮廓」定版）：人物 = boy.png/girl.png 站立原图
+   完全静止（踏步序列帧/摇曳/落地全部移除，walk 相关 keyframes 已删）；
+   进场唯一动画 = .planet-char-rise 淡黄填充层：以站立剪影为 mask
+   （mask 尺寸/位置与 .planet-char-stand 同几何），clip-path inset 自底部
+   向上擦除（bottom 100%→0），4.5s 慢慢充满整个轮廓后 fill forwards 常亮。
+   ⚠️ .planet-figure 必须带 aspect-ratio：容器无宽度类，原先靠 in-flow 的
+   .gender-char（relative + aspect-ratio 340/710）撑宽，走路层删除后宽度
+   塌成 0 → 全部 inset:0 子层（人物）消失（用户「人物到哪去了」） */
+.planet-figure {
+  aspect-ratio: 340 / 710;
+}
+.planet-char-rise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* 填充光颜色按心情三色系（--rise-1/2/3；金=已确认的淡黄原值，
+     蓝=冰蓝，红=暖珊瑚——2026-12-08 用户「选择了其他两个星球
+     也生成对应颜色的脚下光环和身上能量轮廓」） */
+  background: linear-gradient(
+    to top,
+    rgb(var(--rise-1) / 0.7),
+    rgb(var(--rise-2) / 0.45) 45%,
+    rgb(var(--rise-3) / 0.2)
+  );
+  filter:
+    drop-shadow(0 0 2px rgb(255 240 190 / 0.55))
+    drop-shadow(0 0 10px rgb(255 214 130 / 0.3));
+  /* ⚠️方向：inset 顶部收缩 = 可见区锚定在脚下、向上生长（从下往上）；
+     bottom 收缩是从头顶往下长（已被用户否） */
+  clip-path: inset(100% 0 0 0);
+  animation: planet-fill-rise 4.5s ease-in-out 0.3s 1 forwards;
+}
+@keyframes planet-fill-rise {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* 流动的光带：亮黄-近白横带沿身体轮廓自下而上扫过（强烈流动感）。
+   mask 同 rise 裁出人形，::before 是光带本体 translateY 上移 */
+.planet-char-rise-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: url(/gender/boy.png);
+  mask-image: url(/gender/boy.png);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: auto 97%;
+  mask-size: auto 97%;
+  -webkit-mask-position: 54.8% 111%;
+  mask-position: 54.8% 111%;
+}
+.pl-char-girl .planet-char-rise-edge {
+  -webkit-mask-image: url(/gender/girl.png);
+  mask-image: url(/gender/girl.png);
+  -webkit-mask-size: auto 96.6%;
+  mask-size: auto 96.6%;
+  -webkit-mask-position: 58.4% 110%;
+  mask-position: 58.4% 110%;
+}
+.planet-char-rise-edge::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 26%;
+  /* 光带颜色同样按心情三色系（--band-1/2/3） */
+  background: linear-gradient(
+    to top,
+    rgb(var(--band-1) / 0) 0%,
+    rgb(var(--band-1) / 0.6) 38%,
+    rgb(var(--band-2) / 0.9) 46%,
+    rgb(var(--band-3) / 0.98) 50%,
+    rgb(var(--band-2) / 0.9) 54%,
+    rgb(var(--band-1) / 0.6) 62%,
+    rgb(var(--band-1) / 0) 100%
+  );
+  filter: blur(1px);
+  animation: planet-band-rise 4.5s ease-in-out 0.3s 1 forwards;
+}
+@keyframes planet-band-rise {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    /* 行程 = 元素高 100% + 光带自身高 26% ≈ 光带高的 485% */
+    transform: translateY(-485%);
+  }
+}
+.pl-char-boy .planet-char-rise {
+  -webkit-mask-image: url(/gender/boy.png);
+  mask-image: url(/gender/boy.png);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: auto 97%;
+  mask-size: auto 97%;
+  -webkit-mask-position: 54.8% 111%;
+  mask-position: 54.8% 111%;
+}
+.pl-char-girl .planet-char-rise {
+  -webkit-mask-image: url(/gender/girl.png);
+  mask-image: url(/gender/girl.png);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: auto 96.6%;
+  mask-size: auto 96.6%;
+  -webkit-mask-position: 58.4% 110%;
+  mask-position: 58.4% 110%;
+}
+/* 站立原图的轮廓光层：原图剪影 + 金主色白芯描边（加强版），透明度闪烁；
+   进场与淡黄填充同步自下而上升起（clip-path 顶部收缩，wrapper 上做、
+   不碰 inner 的 opacity 闪烁动画） */
+.planet-char-stand-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(100% 0 0 0);
+  animation: planet-fill-rise 4.5s ease-in-out 0.3s 1 forwards;
+}
+.planet-char-stand-rim-in {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+  /* 加强版轮廓光（用户「流动的光效强烈一点」）：alpha 与半径都上调 */
+  filter:
+    drop-shadow(0 0 3px rgb(var(--ripple-core) / 0.9))
+    drop-shadow(0 0 9px rgb(var(--ripple-c) / 0.5))
+    drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+  animation: planet-rim-twinkle 2.8s ease-in-out infinite;
+}
+.pl-char-boy .planet-char-stand-rim-in {
+  background-size: auto 97%;
+  background-position: 54.8% 111%;
+}
+.pl-char-girl .planet-char-stand-rim-in {
+  background-size: auto 96.6%;
+  background-position: 58.4% 110%;
+}
+/* 站立原图层：进场即常驻、完全静止 */
+.planet-char-stand {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
   filter:
     brightness(1.02) saturate(1.02)
     drop-shadow(0 0 2px rgb(var(--ripple-core) / 0.45))
     drop-shadow(0 0 2px rgba(255, 255, 255, 0.4));
 }
-/* 入场踏步（2026-12-07 用户「进场往前踏一步 动作慢一点 然后静止有一点偏移」）：
-   走路序列帧从帧 0 缓慢踏到帧 4（最像站立的并腿帧）后定格，
-   摇曳延迟到踏步结束后再起；rim 描边层同帧同步 */
-.planet-figure {
-  transform-origin: 50% 100%;
-  animation: planet-figure-step-in 1.8s cubic-bezier(0.3, 0.6, 0.35, 1) 1 both;
+.pl-char-boy .planet-char-stand {
+  background-size: auto 97%;
+  background-position: 54.8% 111%;
 }
-@keyframes planet-figure-step-in {
-  from {
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    transform: translateY(0) scale(1);
-  }
-}
-.pl-char-boy .gender-char {
-  /* 星球页用性别页同款走路序列帧（男生 14 帧 / 340x710 画布）：
-     进场帧 0→4 缓慢踏一步（steps(4)，每帧 0.45s）定格在并腿站立帧 */
-  background-size: 1400% 100%;
-  animation:
-    planet-walk-in-b 1.8s steps(4, end) 1 forwards,
-    planet-char-sway 6s ease-in-out 2s infinite alternate;
-}
-.pl-char-girl .gender-char {
-  background-size: 1700% 100%;
-  animation:
-    planet-walk-in-g 1.8s steps(4, end) 1 forwards,
-    planet-char-sway 6s ease-in-out 2s infinite alternate;
-}
-/* 轮廓光层与人物同帧同步：同样的精灵图排布 + 同样的踏步节奏 */
-.pl-char-boy .planet-char-rim {
-  background-size: 1400% 100%;
-  animation: planet-walk-in-b 1.8s steps(4, end) 1 forwards,
-    planet-rim-twinkle 2.8s ease-in-out infinite;
-}
-.pl-char-girl .planet-char-rim {
-  background-size: 1700% 100%;
-  animation: planet-walk-in-g 1.8s steps(4, end) 1 forwards,
-    planet-rim-twinkle 2.8s ease-in-out infinite;
-}
-/* 男生 14 帧：position-x 0→30.77% = 第 1~4 帧；女生 17 帧：0→25% = 第 1~4 帧 */
-@keyframes planet-walk-in-b {
-  from {
-    background-position-x: 0%;
-  }
-  to {
-    background-position-x: 30.77%;
-  }
-}
-@keyframes planet-walk-in-g {
-  from {
-    background-position-x: 0%;
-  }
-  to {
-    background-position-x: 25%;
-  }
-}
-/* 轮廓描边层：同形剪影垫在人物身后，金主色+白芯的小半径光只勾轮廓，
-   两腿间隙留黑；透明度闪烁模拟星光（「闪的光那样」） */
-.planet-char-rim {
-  position: absolute;
-  inset: 0;
-  background-repeat: no-repeat;
-  background-position-x: 0;
-  background-size: 100% 100%;
-  pointer-events: none;
-  filter:
-    drop-shadow(0 0 2px rgb(var(--ripple-core) / 0.6))
-    drop-shadow(0 0 6px rgb(var(--ripple-c) / 0.32))
-    drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
-  animation: planet-rim-twinkle 2.8s ease-in-out infinite;
+.pl-char-girl .planet-char-stand {
+  background-size: auto 96.6%;
+  background-position: 58.4% 110%;
 }
 @keyframes planet-rim-twinkle {
   0%,
@@ -2519,12 +2604,41 @@ body {
     opacity: 0.45;
   }
 }
-@keyframes planet-char-sway {
-  from {
-    transform: translateX(-5px);
+/* 光环溅射星光（2026-12-08 参考 1初版.mp4「光环里面慢慢溅射出星星点点
+   出现又慢慢消失」）：金点从环内生成、向上溅射渐隐、无限循环；负 delay
+   进场即有散布中的粒子；颜色跟心情三色系 --ripple-core（蓝/金/红）；
+   性能：仅 transform+opacity，无 filter/clip-path（v27 红线） */
+.planet-spark-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.planet-spark-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 250, 232, 0.95) 0%,
+    rgb(var(--ripple-core) / 0.85) 40%,
+    rgb(var(--ripple-core) / 0) 72%
+  );
+  opacity: 0;
+  animation: planet-spark 4.8s linear infinite;
+}
+@keyframes planet-spark {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
   }
-  to {
-    transform: translateX(5px);
+  12% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.75);
+    opacity: 0;
   }
 }
 /* 星球页无 is-on：恒亮（压过性别段 .gender-fx / .gender-ripple-stars 的 opacity:0） */
@@ -2555,13 +2669,14 @@ body {
     transform: translate(-50%, -50%) scaleY(-0.55);
   }
 }
-/* 参考图光圈比人宽：环/星星层 = 人物画布 200% 宽（translate(-50%,-50%) 居中不变） */
+/* 光圈宽度（2026-12-08 用户「光环太大了 延伸到屏幕外面去了」）：200% → 135%，
+   不再超出屏幕；dent 同步收窄（维持 ≈60% 环宽比例） */
 .planet-figure .gender-ripple,
 .planet-figure .gender-ripple-stars {
-  width: 200%;
+  width: 135%;
 }
 .planet-figure .gender-ripple-dent {
-  width: 120%;
+  width: 85%;
 }
 
 /* 三色系配色作用域。蓝=性别页已定版男青蓝原值沿用（2026-12-06 第六轮加深值）；
@@ -2573,6 +2688,14 @@ body {
   --ripple-core: 36 100 210;
   --star-c: 120 195 255;
   --star-hi: 215 236 255;
+  /* 淡黄填充光/光带按星球三色系对应（2026-12-08 用户「选择了其他两个星球
+     也生成对应颜色的脚下光环和身上能量轮廓」）：冰蓝梯度 */
+  --rise-1: 120 185 255;
+  --rise-2: 165 215 250;
+  --rise-3: 220 240 255;
+  --band-1: 170 220 255;
+  --band-2: 200 235 255;
+  --band-3: 235 248 255;
   --star-svg-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(208,230,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(80,160,255)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(30,105,255)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 50 12 L 56.8 43.2 L 88 50 L 56.8 56.8 L 50 88 L 43.2 56.8 L 12 50 L 43.2 43.2 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(30,105,255)' stop-opacity='0.28'/%3E%3Cstop offset='55%25' stop-color='rgb(30,105,255)' stop-opacity='0.12'/%3E%3Cstop offset='100%25' stop-color='rgb(30,105,255)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(208,230,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(80,160,255)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(30,105,255)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(30,105,255)' stop-opacity='0.45'/%3E%3Cstop offset='55%25' stop-color='rgb(30,105,255)' stop-opacity='0.2'/%3E%3Cstop offset='100%25' stop-color='rgb(30,105,255)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(208,230,255)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(80,160,255)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(30,105,255)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
@@ -2582,6 +2705,13 @@ body {
   --ripple-core: 255 204 88;
   --star-c: 255 190 70;
   --star-hi: 255 236 200;
+  /* 金=淡黄（2026-12-08 用户已确认的「淡黄色 很浅的黄色」原值） */
+  --rise-1: 255 205 95;
+  --rise-2: 255 233 165;
+  --rise-3: 255 248 225;
+  --band-1: 255 236 170;
+  --band-2: 255 246 205;
+  --band-3: 255 253 240;
   --star-svg-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,236,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,190,70)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(240,150,20)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 50 12 L 56.8 43.2 L 88 50 L 56.8 56.8 L 50 88 L 43.2 56.8 L 12 50 L 43.2 43.2 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(240,150,20)' stop-opacity='0.28'/%3E%3Cstop offset='55%25' stop-color='rgb(240,150,20)' stop-opacity='0.12'/%3E%3Cstop offset='100%25' stop-color='rgb(240,150,20)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,236,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,190,70)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(240,150,20)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(240,150,20)' stop-opacity='0.45'/%3E%3Cstop offset='55%25' stop-color='rgb(240,150,20)' stop-opacity='0.2'/%3E%3Cstop offset='100%25' stop-color='rgb(240,150,20)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,236,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,190,70)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(240,150,20)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
@@ -2591,6 +2721,13 @@ body {
   --ripple-core: 255 96 84;
   --star-c: 255 105 85;
   --star-hi: 255 214 200;
+  /* 红=暖珊瑚淡色 */
+  --rise-1: 255 122 96;
+  --rise-2: 255 172 150;
+  --rise-3: 255 224 205;
+  --band-1: 255 180 150;
+  --band-2: 255 205 180;
+  --band-3: 255 235 220;
   --star-svg-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,214,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,105,85)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 50 12 L 56.8 43.2 L 88 50 L 56.8 56.8 L 50 88 L 43.2 56.8 L 12 50 L 43.2 43.2 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(224,28,52)' stop-opacity='0.28'/%3E%3Cstop offset='55%25' stop-color='rgb(224,28,52)' stop-opacity='0.12'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,214,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,105,85)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(224,28,52)' stop-opacity='0.45'/%3E%3Cstop offset='55%25' stop-color='rgb(224,28,52)' stop-opacity='0.2'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,214,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,105,85)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
