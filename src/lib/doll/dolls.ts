@@ -19,15 +19,29 @@ export const DOLL_OPTIONS: {
   ];
 
 const KEY = "banyu-doll";
+const SELECTION_KEY = "banyu-mood-selection";
 
+export function isDollId(value: unknown): value is DollId {
+  return typeof value === "string" && DOLL_OPTIONS.some((doll) => doll.id === value);
+}
 
 export function getDoll(): DollId | null {
   if (typeof window === "undefined") return null;
+  const rawSelection = localStorage.getItem(SELECTION_KEY);
+  if (rawSelection) {
+    try {
+      const parsed = JSON.parse(rawSelection) as { currentMood?: unknown } | null;
+      if (parsed && isDollId(parsed.currentMood)) return parsed.currentMood;
+    } catch {
+      // 忽略损坏数据，回退读取旧键
+    }
+  }
   const value = localStorage.getItem(KEY);
-  return DOLL_OPTIONS.some((doll) => doll.id === value) ? (value as DollId) : null;
+  return isDollId(value) ? value : null;
 }
 
 export function setDoll(id: DollId) {
+  if (typeof window === "undefined") return;
   localStorage.setItem(KEY, id);
 }
 

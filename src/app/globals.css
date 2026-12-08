@@ -1575,6 +1575,61 @@ body {
   box-shadow: 0 0 24px color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent);
 }
 
+/* 24 小时冷却期内：其他心境弱化置灰、点不动并暂停球体动画 */
+.mood-figure-locked {
+  opacity: 0.42;
+  filter: grayscale(1) brightness(0.68);
+  cursor: not-allowed;
+}
+.mood-figure-locked .orb-float,
+.mood-figure-locked .orb3d-precess,
+.mood-figure-locked .orb3d-sway,
+.mood-figure-locked .orb3d-ring-dash,
+.mood-figure-locked .orb3d-orbit-rotor,
+.mood-figure-locked .orb-sheen,
+.mood-figure-locked .orb-spark {
+  animation-play-state: paused;
+}
+
+.mood-figure-badge {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 3;
+  padding: 0.1rem 0.42rem;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  color: rgba(255, 245, 224, 0.92);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.mood-figure-lock {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.mood-figure-shake {
+  animation: mood-figure-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes mood-figure-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-4px);
+  }
+  40%, 80% {
+    transform: translateX(4px);
+  }
+}
+
 
 /* ===== 性别选择页：星球背景 + 斜向上帝光束 + 双人站立 + 贴体轮廓光 ===== */
 .gender-scene {
@@ -2732,3 +2787,119 @@ body {
   --star-svg-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(224,28,52)' stop-opacity='0.28'/%3E%3Cstop offset='55%25' stop-color='rgb(224,28,52)' stop-opacity='0.12'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,214,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,105,85)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='44' fill='url(%23g)'/%3E%3Cpath d='M 50 24 L 54.7 45.3 L 76 50 L 54.7 54.7 L 50 76 L 45.3 54.7 L 24 50 L 45.3 45.3 Z' fill='url(%23s)'/%3E%3C/svg%3E");
   --star-svg-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0%25' stop-color='rgb(224,28,52)' stop-opacity='0.45'/%3E%3Cstop offset='55%25' stop-color='rgb(224,28,52)' stop-opacity='0.2'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='s'%3E%3Cstop offset='0%25' stop-color='rgb(255,214,200)' stop-opacity='1'/%3E%3Cstop offset='40%25' stop-color='rgb(255,105,85)' stop-opacity='0.97'/%3E%3Cstop offset='100%25' stop-color='rgb(224,28,52)' stop-opacity='0.85'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Cpath d='M 50 28 L 54 46 L 72 50 L 54 54 L 50 72 L 46 54 L 28 50 L 46 46 Z' fill='url(%23s)'/%3E%3C/svg%3E");
 }
+
+/* ===== 星球页入场标题（2026-12-08 用户「删掉伴语星球/把感受留下标题，
+   替换为每个星球进入的文字：橙光（常态）/蓝漠（忧伤）/赤焰（愤怒），
+   放大 + 艺术感」）：行楷复用 gender-title-brush（子集已扩 12 个新字：
+   橙光蓝漠赤焰常态忧伤愤怒）；渐变字面 + 同色柔光按 mood-* 三色系走；
+   入场动画仅 transform/opacity（v27 性能红线） ===== */
+.planet-entry-head {
+  margin-top: clamp(0.2rem, 1.6dvh, 1.2rem);
+}
+
+.planet-entry-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* 三色系 accent（与 dolls.ts 各星球 ring 色一致） */
+.planet-entry-title.mood-gold {
+  --entry-accent: #f6c86a;
+}
+.planet-entry-title.mood-blue {
+  --entry-accent: #7ec8ff;
+}
+.planet-entry-title.mood-red {
+  --entry-accent: #ff8fa6;
+}
+
+/* 名字：两个行楷大字，渐变填充（上亮下沉）+ 同色柔光；
+   drop-shadow 是静态绘制不逐帧，背景渐变字面替代已被否决过的糊字光晕 */
+.planet-entry-name {
+  font-family: "gender-title-brush", "KaiTi", "STKaiti", serif;
+  font-size: clamp(3.4rem, 15vw, 4.6rem);
+  line-height: 1.08;
+  letter-spacing: 0.16em;
+  margin-right: -0.16em; /* 抵消尾字距，保持视觉居中 */
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    color-mix(in srgb, var(--entry-accent) 72%, #ffffff) 38%,
+    var(--entry-accent) 62%,
+    color-mix(in srgb, var(--entry-accent) 45%, #241436) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 16px color-mix(in srgb, var(--entry-accent) 42%, transparent));
+  animation: planet-entry-in 1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 状态小字（常态/忧伤/愤怒）：细线夹持 + 大字距，与行楷大字形成疏密对比 */
+.planet-entry-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  font-family: "gender-title-brush", "KaiTi", "STKaiti", serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em; /* 平衡尾字距 */
+  color: color-mix(in srgb, var(--entry-accent) 80%, #efe9ff);
+  animation: planet-entry-in 1s cubic-bezier(0.22, 0.61, 0.36, 1) 0.18s both;
+}
+.planet-entry-state::before,
+.planet-entry-state::after {
+  content: "";
+  height: 1px;
+  width: 3rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--entry-accent) 60%, transparent)
+  );
+}
+.planet-entry-state::after {
+  transform: scaleX(-1);
+}
+
+/* 入场：淡入 + 轻微上浮（仅 transform/opacity） */
+@keyframes planet-entry-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 星球页左上角「返回首页」星夜玻璃胶囊：低调不抢标题，方便回首页查看冷却/更换心境 */
+.planet-back-home {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.42rem 0.78rem 0.42rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: rgba(242, 236, 255, 0.82);
+  background: rgba(16, 12, 34, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+.planet-back-home:hover {
+  color: #ffffff;
+  background: rgba(34, 24, 68, 0.66);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+

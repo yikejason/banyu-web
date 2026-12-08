@@ -1,6 +1,7 @@
 "use client";
+import { useCoverGate } from "@/components/cover/CoverGate";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { CSSProperties } from "react";
 
 const ITEMS = [
@@ -362,10 +363,19 @@ function TabLabel({ label, active, size }: { label: string; active: boolean; siz
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
+  const { returnToCover } = useCoverGate();
 
   function isActive(item: (typeof ITEMS)[0]) {
     if (item.href === "/") return path === "/";
     return path.startsWith(item.href);
+  }
+
+  function handleReturnHome() {
+    if (path !== "/") {
+      router.push("/");
+    }
+    returnToCover();
   }
 
   return (
@@ -373,7 +383,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* 桌面侧边栏：星环居中包裹文字，与移动端一致（md 以下 display:none，动画自动暂停） */}
       <aside className="hidden md:flex relative w-44 flex-col gap-3 p-4 border-r border-white/[0.06]">
         <StarDots stars={SIDE_STARS} />
-        <p className="relative px-3 py-2 text-sm tracking-[0.3em] text-white/40">伴语星球</p>
+        <button
+          type="button"
+          onClick={handleReturnHome}
+          title="返回首页重新选择心境"
+          className="relative px-3 py-2 text-left text-sm tracking-[0.3em] text-white/50 transition hover:text-white/90"
+        >
+          伴语星球
+        </button>
         {ITEMS.map((item, i) => {
           const active = isActive(item);
           return (

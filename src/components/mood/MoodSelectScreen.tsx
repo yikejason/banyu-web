@@ -106,10 +106,12 @@ const GODRAY_DUST = (() => {
 
 export function MoodSelectScreen({
   onConfirm,
+  initialSelected = null,
 }: {
   onConfirm: (id: MoodCompanionId) => void;
+  initialSelected?: MoodCompanionId | null;
 }) {
-  const [selected, setSelected] = useState<MoodCompanionId | null>(null);
+  const [selected, setSelected] = useState<MoodCompanionId | null>(initialSelected);
 
   const pick = (id: MoodCompanionId) => setSelected(id);
 
