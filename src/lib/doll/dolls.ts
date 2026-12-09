@@ -49,6 +49,11 @@ export function dollById(id: DollId) {
   return DOLL_OPTIONS.find((doll) => doll.id === id)!;
 }
 
+/* 按三色系取对应星球（澄光=gold/蓝漠=blue/赤焰=red），用于标题下能量球等场景 */
+export function dollIdByFamily(family: DollFamily): DollId {
+  return DOLL_OPTIONS.find((doll) => doll.family === family)!.id;
+}
+
 /* 当前所选星球的三色系；SSR/未选择时返回 null（调用方自行回退） */
 export function getDollFamily(): DollFamily | null {
   const id = getDoll();

@@ -4,7 +4,11 @@ import { CoverScreen } from "@/components/cover/CoverScreen";
 import { DollSelectScreen } from "@/components/doll/DollSelectScreen";
 import { useOptionalToast } from "@/components/m3/Toast";
 import { MoodSelectScreen } from "@/components/mood/MoodSelectScreen";
-import { commitMoodSelection, getMoodSelection } from "@/lib/doll/moodSelection";
+import {
+  commitMoodSelection,
+  getMoodSelection,
+  isMoodCooldownDisabled,
+} from "@/lib/doll/moodSelection";
 import { getMoodCompanion, setMoodCompanion } from "@/lib/mood/companion";
 import { ensureDeviceVault } from "@/lib/storage/vault";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
@@ -85,7 +89,8 @@ export function CoverGate({ children }: { children: React.ReactNode }) {
         onConfirm={(id) => {
           const res = commitMoodSelection(id);
           if (res.ok) {
-            if (res.action === "switch_locked") {
+            // 自由切换（调试开关开启）时不弹冷却提示（2026-12-09 用户要求）
+            if (res.action === "switch_locked" && !isMoodCooldownDisabled()) {
               toast?.("已切换心境，进入 24 小时冷却");
             }
             setGate("app");

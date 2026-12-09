@@ -130,9 +130,30 @@ body {
 }
 
 /* 星球页专属背景（2026-12-07）：山川夜景图替换纯色渐变；
+   2026-12-09 按所选星球三色系换图：蓝漠=冰雪平原 / 橙光=晨光草原 /
+   赤焰=维持原山川夜景不变；电脑/手机版按 md(768px) 断点换竖横构图；
    闪烁星星是 DOM 点（Starfield 组件），不受影响继续叠加在图上 */
 .planet-scene-mountain {
-  background: url("/planet-mountain.jpg") center bottom / cover no-repeat;
+  --planet-bg: url("/planet-mountain.jpg");
+  background: var(--planet-bg) center bottom / cover no-repeat;
+}
+
+.planet-scene-mountain.planet-bg-blue {
+  --planet-bg: url("/planet-blue-mobile.jpg");
+}
+
+.planet-scene-mountain.planet-bg-gold {
+  --planet-bg: url("/planet-gold-mobile.jpg");
+}
+
+@media (min-width: 768px) {
+  .planet-scene-mountain.planet-bg-blue {
+    --planet-bg: url("/planet-blue-desktop.jpg");
+  }
+
+  .planet-scene-mountain.planet-bg-gold {
+    --planet-bg: url("/planet-gold-desktop.jpg");
+  }
 }
 
 .planet-glass {
@@ -1304,6 +1325,44 @@ body {
     --sheen-x: 68%;
     --sheen-y: 58%;
   }
+}
+
+/* ===== 能量蓄能（2026-12-09 用户「一开始是透明的，随时间流逝慢慢从左到右
+   填充到之前的颜色，24 小时填充满」）：
+   .orb-chargeable 素材按 --charge 从近乎透明渐变到实体（空罐 = 透明壳，
+   不能用暗化遮罩——用户否了发黑效果；只设 opacity，不碰 img 的
+   呼吸辉光 filter 动画，避免覆盖冲突）；
+   .orb-charge-fill 彩色能量以球形 mask 从左向右填充，接近满值时淡出、
+   满值完全露出球体原本颜色。
+   --charge 未设置时不启用（选择页原样）===== */
+.orb-chargeable {
+  opacity: calc(0.1 + var(--charge, 1) * 0.9);
+}
+
+.orb-charge-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ring) 45%, #ffffff) 0%,
+    var(--ring) 42%,
+    color-mix(in srgb, var(--ring) 68%, #241436) 100%
+  );
+  -webkit-mask-image: var(--charge-mask);
+  mask-image: var(--charge-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  /* 能量推进面：自右向左按进度裁掉，剩余部分即左侧已填充量；
+     填充层透明度随进度衰减——满值时完全淡出，露出球体原本的
+     饱和颜色（否则 0.92 平涂色膜会把原色洗白，2026-12-09 用户反馈） */
+  clip-path: inset(0 calc((1 - var(--charge, 0)) * 100%) 0 0);
+  opacity: calc((1 - var(--charge, 1)) * 0.92);
 }
 
 /* 1. 球体：24s自转 */
@@ -2789,9 +2848,9 @@ body {
 }
 
 /* ===== 星球页入场标题（2026-12-08 用户「删掉伴语星球/把感受留下标题，
-   替换为每个星球进入的文字：橙光（常态）/蓝漠（忧伤）/赤焰（愤怒），
-   放大 + 艺术感」）：行楷复用 gender-title-brush（子集已扩 12 个新字：
-   橙光蓝漠赤焰常态忧伤愤怒）；渐变字面 + 同色柔光按 mood-* 三色系走；
+   替换为每个星球进入的文字」；2026-12-09 用户「标题正下方放对应心境
+   能量球（MoodOrb 组件），取消下方小字（常态/忧伤/愤怒）」）：
+   行楷复用 gender-title-brush；渐变字面 + 同色柔光按 mood-* 三色系走；
    入场动画仅 transform/opacity（v27 性能红线） ===== */
 .planet-entry-head {
   margin-top: clamp(0.2rem, 1.6dvh, 1.2rem);
@@ -2837,32 +2896,45 @@ body {
   animation: planet-entry-in 1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
-/* 状态小字（常态/忧伤/愤怒）：细线夹持 + 大字距，与行楷大字形成疏密对比 */
-.planet-entry-state {
+/* 状态小字（常态/忧伤/愤怒）已移除（2026-12-09 用户「取消标题下的小字，
+   换成对应心境能量球」）：.planet-entry-state 样式一并删除 */
+
+/* ===== 调试开关：跳过 24h 心境冷却（2026-12-09 用户「测试调试期间关掉
+   24小时重置」；仅 development 渲染，见 CooldownDebugToggle）：
+   低调半透明虚线胶囊，开启时橙色点亮提示正在跳过重置 ===== */
+.debug-cooldown-toggle {
+  z-index: 30;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  font-family: "gender-title-brush", "KaiTi", "STKaiti", serif;
-  font-size: 1.05rem;
-  letter-spacing: 0.5em;
-  text-indent: 0.5em; /* 平衡尾字距 */
-  color: color-mix(in srgb, var(--entry-accent) 80%, #efe9ff);
-  animation: planet-entry-in 1s cubic-bezier(0.22, 0.61, 0.36, 1) 0.18s both;
+  gap: 0.35rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(242, 236, 255, 0.6);
+  background: rgba(16, 12, 34, 0.4);
+  border: 1px dashed rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
-.planet-entry-state::before,
-.planet-entry-state::after {
-  content: "";
-  height: 1px;
-  width: 3rem;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--entry-accent) 60%, transparent)
-  );
+.debug-cooldown-toggle:hover {
+  color: rgba(242, 236, 255, 0.92);
 }
-.planet-entry-state::after {
-  transform: scaleX(-1);
+.debug-cooldown-toggle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.4);
+}
+.debug-cooldown-toggle-on {
+  color: #ffd9a8;
+  border-color: rgba(246, 200, 106, 0.6);
+  background: rgba(60, 40, 16, 0.45);
+}
+.debug-cooldown-toggle-on .debug-cooldown-toggle-dot {
+  background: #f6c86a;
+  box-shadow: 0 0 8px rgba(246, 200, 106, 0.8);
 }
 
 /* 入场：淡入 + 轻微上浮（仅 transform/opacity） */

@@ -6,9 +6,12 @@ import { DOLL_OPTIONS, type DollId } from "@/lib/doll/dolls";
 import {
   formatRemainingCooldown,
   getMoodCooldownStatus,
+  isMoodCooldownDisabled,
   isMoodOptionLocked,
 } from "@/lib/doll/moodSelection";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { MoodOrb } from "./MoodOrb";
+import { CooldownDebugToggle } from "./CooldownDebugToggle";
+import { useEffect, useRef, useState } from "react";
 
 export function DollSelectScreen({
   onConfirm,
@@ -56,7 +59,7 @@ export function DollSelectScreen({
       setShakeId(null);
       shakeTimerRef.current = null;
     }, 380);
-    toast?.("还没到更换时间");
+    toast?.("还没到能量重置时间");
   };
 
   const handleSelect = (dollId: DollId) => {
@@ -95,6 +98,18 @@ export function DollSelectScreen({
   return (
     <main className="planet-scene relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6">
       <Starfield />
+      {/* 调试开关（仅 development 渲染）：跳过 24h 冷却；关闭开关会清空
+          记录回到全新未选定状态，此时同步清空选中态，让用户重新做第 1 次选定 */}
+      {process.env.NODE_ENV === "development" && (
+        <CooldownDebugToggle
+          className="absolute bottom-3 left-3"
+          onChanged={() => {
+            const next = getMoodCooldownStatus();
+            setNow(Date.now());
+            setSelected(next.record ? next.record.currentMood : null);
+          }}
+        />
+      )}
       <div className="relative z-10 flex w-full max-w-[400px] flex-col items-center">
         <h1 className="text-center text-[1.7rem] font-medium tracking-wide">
           请选择你的心境能量
@@ -149,82 +164,22 @@ export function DollSelectScreen({
                       </svg>
                     </span>
                   )}
-                  <span
-                    className={`orb-halo orb3d orb-${doll.id} orb-float relative block h-28 w-28`}
-                    style={{ "--ring": doll.ring } as CSSProperties}
-                  >
-                    {/* 外层光圈：代码画的 3D 细环，按参考视频绕各自轴转动，
-                        整圈进动（tumble）与缓摆（sway）两层错开，前后穿插靠 preserve-3d */}
-                    <span className="orb3d-precess" aria-hidden>
-                      <span className="orb3d-ring orb3d-ring-a" aria-hidden />
-                      <span className="orb3d-ring orb3d-ring-b" aria-hidden />
-                    </span>
-                    <span className="orb3d-sway" aria-hidden>
-                      <span className="orb3d-ring orb3d-ring-c" aria-hidden />
-                      <span className="orb3d-ring orb3d-ring-d" aria-hidden>
-                        <span className="orb3d-ring-dash" aria-hidden />
-                      </span>
-                    </span>
-                    {/* 行星环：贴球紧环绕，像土星环一样固定倾角围在星球周围，
-                        亮弧沿环轨道公转，远端转到球后、近端扫过球前；
-                        a=主环 b/c=副环（默认隐藏，按星球启用） */}
-                    <span className="orb3d-orbit" aria-hidden>
-                      <span className="orb3d-ring-plane orb3d-plane-a" aria-hidden>
-                        <span className="orb3d-ring-track" aria-hidden />
-                        <span className="orb3d-ring-track orb3d-ring-track-outer" aria-hidden />
-                        <span className="orb3d-orbit-rotor" aria-hidden>
-                          <span className="orb3d-ring-arc" aria-hidden />
-                        </span>
-                      </span>
-                      <span className="orb3d-ring-plane orb3d-plane-b" aria-hidden>
-                        <span className="orb3d-yaw" aria-hidden>
-                          <span className="orb3d-ring-pose" aria-hidden>
-                            <span className="orb3d-ring-track" aria-hidden />
-                            <span className="orb3d-ring-track orb3d-ring-track-outer" aria-hidden />
-                            <span className="orb3d-orbit-rotor" aria-hidden>
-                              <span className="orb3d-ring-arc" aria-hidden />
-                            </span>
-                          </span>
-                        </span>
-                      </span>
-                      <span className="orb3d-ring-plane orb3d-plane-c" aria-hidden>
-                        <span className="orb3d-ring-track" aria-hidden />
-                        <span className="orb3d-orbit-rotor" aria-hidden>
-                          <span className="orb3d-ring-arc" aria-hidden />
-                        </span>
-                      </span>
-                    </span>
-                    {/* 球：PNG 素材（已烘入裁净旧星环，只留球体）+ 高光漂移 */}
-                    <span className="orb3d-body">
-                      <img
-                        src={doll.src}
-                        alt=""
-                        className="h-full w-full object-contain"
-                      />
-                      <span
-                        className="orb-sheen"
-                        aria-hidden
-                        style={
-                          {
-                            maskImage: `url(${doll.src})`,
-                            WebkitMaskImage: `url(${doll.src})`,
-                            maskSize: "contain",
-                            maskPosition: "center",
-                            maskRepeat: "no-repeat",
-                          } as CSSProperties
-                        }
-                      />
-                    </span>
-                    <span className="orb-spark orb-spark-1" aria-hidden />
-                    <span className="orb-spark orb-spark-2" aria-hidden />
-                  </span>
+                  {/* 心境能量球：原内联 3D 球体标记已提取为 MoodOrb 复用组件 */}
+                  <MoodOrb id={doll.id} className="h-28 w-28" />
                   <span className="mt-2 text-base font-medium">{doll.label}</span>
                   <span className="text-xs text-on-surface-variant">{doll.hint}</span>
                 </button>
               );
             })}
           </div>
-          {status.phase === "cooldown" ? (
+          {isMoodCooldownDisabled() ? (
+            <p
+              role="status"
+              className="mt-6 text-sm leading-relaxed text-[#a8d8ff]"
+            >
+              调试模式：24 小时重置已关闭，可自由切换心境
+            </p>
+          ) : status.phase === "cooldown" ? (
             <p
               role={lockedNotice ? "alert" : "status"}
               className={`mt-6 text-sm leading-relaxed transition-colors ${
@@ -232,8 +187,8 @@ export function DollSelectScreen({
               }`}
             >
               {lockedNotice
-                ? `还没到更换时间（约 ${remainingText} 后解锁）`
-                : `已进入 24 小时冷却期，约 ${remainingText} 后重置选择权`}
+                ? `心境蓄能中，${remainingText}后能量重置`
+                : `24 小时能量蓄能中，约 ${remainingText} 后能量重置`}
             </p>
           ) : status.phase === "can_switch" ? (
             <p

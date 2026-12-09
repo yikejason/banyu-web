@@ -1,6 +1,7 @@
 "use client";
 
 import { useCoverGate } from "@/components/cover/CoverGate";
+import { MoodOrb } from "@/components/doll/MoodOrb";
 import { PlanetView } from "@/components/planet/PlanetView";
 import { Starfield } from "@/components/planet/Starfield";
 import { PlanetWelcomeVoice } from "@/components/planet/PlanetWelcomeVoice";
@@ -9,16 +10,20 @@ import { mapEmotion } from "@/lib/emotion/mapEmotion";
 import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
 import type { EmotionRecord } from "@/lib/emotion/types";
 import { companionById, getMoodCompanion, type MoodCompanionId } from "@/lib/mood/companion";
-import { getDollFamily, type DollFamily } from "@/lib/doll/dolls";
+import { dollIdByFamily, getDollFamily, type DollFamily } from "@/lib/doll/dolls";
+import {
+  getMoodChargePreviewMs,
+  getMoodChargeProgress,
+} from "@/lib/doll/moodSelection";
 import { useEffect, useState } from "react";
 
-/* 入场标题（2026-12-08 用户「删掉伴语星球标题，替换为每个星球进入的文字：
-   橙光（常态）/蓝漠（忧伤）/赤焰（愤怒），放大有艺术感」）：进入哪颗星球
-   就显示它的名字与状态；accent 色与娃娃 ring 色一致（见 dolls.ts） */
-const ENTRY_TEXT: Record<DollFamily, { name: string; state: string }> = {
-  gold: { name: "橙光", state: "常态" },
-  blue: { name: "蓝漠", state: "忧伤" },
-  red: { name: "赤焰", state: "愤怒" },
+/* 入场标题（2026-12-08 用户「删掉伴语星球标题，替换为每个星球进入的文字」；
+   2026-12-09 用户「标题正下方放对应心境能量球，取消下方小字（常态/忧伤/愤怒）」）：
+   进入哪颗星球就显示它的名字 + 对应能量球；accent 色与娃娃 ring 色一致（见 dolls.ts） */
+const ENTRY_NAME: Record<DollFamily, string> = {
+  gold: "橙光",
+  blue: "蓝漠",
+  red: "赤焰",
 };
 
 export default function HomePage() {
@@ -27,12 +32,24 @@ export default function HomePage() {
   const [history, setHistory] = useState<EmotionRecord[]>([]);
   const [companionId, setCompanionId] = useState<MoodCompanionId | null>(null);
   const [family, setFamily] = useState<DollFamily | null>(null);
+  // 标题能量球蓄能进度（0~1）：自本轮选定起 24h 线性填满，30s 刷新推动填充。
+  // 初始值直接计算（而非等 effect），避免进入星球页瞬间闪一下空心球
+  const [charge, setCharge] = useState(() => getMoodChargeProgress());
 
   useEffect(() => {
     setCompanionId(getMoodCompanion());
     // 所选星球的三色系（澄光=金 / 蓝漠=蓝 / 赤焰=红）：脚下光环与身上
     // 能量轮廓（填充/光带/描边）都跟随它（2026-12-08 用户需求）
     setFamily(getDollFamily());
+    const tickCharge = () => setCharge(getMoodChargeProgress());
+    tickCharge();
+    // 预览周期（60s 循环）时每秒刷新保证帧图跟手；正常节奏 30s 一次足够
+    const chargeTickMs = getMoodChargePreviewMs() !== null ? 1_000 : 30_000;
+    const chargeTimer = window.setInterval(tickCharge, chargeTickMs);
+    return () => window.clearInterval(chargeTimer);
+  }, []);
+
+  useEffect(() => {
     listEmotions().then((list) => {
       setHistory(list);
       setCurrent(list[0] ?? null);
@@ -45,12 +62,12 @@ export default function HomePage() {
     mapEmotion({ intensity: 3, kind: figure?.kind ?? "unspoken" });
   // 标题色系与 PlanetView 同规则：优先所选星球，没选过（老用户/直接进）按情绪 hue 推断
   const entryFamily = family ?? moodFamilyForHue(visual.hue);
-  const entry = ENTRY_TEXT[entryFamily];
+  const entryName = ENTRY_NAME[entryFamily];
   const character: "boy" | "girl" | null =
     companionId === "tender" ? "girl" : companionId ? "boy" : null;
 
   return (
-    <main className="planet-scene planet-scene-mountain relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh">
+    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
       <Starfield />
       {/* 进入/切换星球：厚重人声欢迎语（欢迎进入——XX心境，见 welcomeVoice.ts） */}
       <PlanetWelcomeVoice family={entryFamily} />
@@ -75,8 +92,9 @@ export default function HomePage() {
       <div className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-5 pb-28 pt-6 md:pb-10">
         <header className="planet-entry-head text-center">
           <h1 className={`planet-entry-title mood-${entryFamily}`}>
-            <span className="planet-entry-name">{entry.name}</span>
-            <span className="planet-entry-state">{entry.state}</span>
+            <span className="planet-entry-name">{entryName}</span>
+            {/* 标题正下方：对应心境能量球（24h 动态蓄能，随时间慢慢填满） */}
+            <MoodOrb id={dollIdByFamily(entryFamily)} className="h-16 w-16 md:h-20 md:w-20" charge={charge} />
           </h1>
         </header>
         <PlanetView
