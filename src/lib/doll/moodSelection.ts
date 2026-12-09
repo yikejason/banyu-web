@@ -11,7 +11,8 @@ export const MOOD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
    开启后冷却期被合成为可自由切换（can_switch、不锁定），心境可无限次切换，
    能量球恒为满值；关闭（重新开启 24h 重置模式）时清空自由期间的记录，
    回到全新未选定状态重新走「1 次选定 + 1 次切换」（见 setMoodCooldownDisabled）。
-   状态存 localStorage，UI 开关仅在 development 构建渲染（见 CooldownDebugToggle） */
+   状态存 localStorage，UI 开关在选择页始终渲染（2026-12-09 用户
+   「始终显示」，含生产构建；见 CooldownDebugToggle） */
 export const MOOD_COOLDOWN_DISABLED_KEY = "banyu-mood-cooldown-disabled";
 
 export function isMoodCooldownDisabled(): boolean {
@@ -176,7 +177,7 @@ export function isMoodOptionLocked(
    关闭即回到 24h 模式，方便后期随时去掉」）：
    仅 24h 重置模式下可开启；开启后蓄能进度按 60 秒循环播放（每 10s 进一格），
    调试开关开启（自由切换）时不生效。状态存 localStorage（banyu-mood-charge-preview），
-   UI 开关在选择页 CooldownDebugToggle 内（仅 development 渲染）。
+   UI 开关在选择页 CooldownDebugToggle 内（始终渲染，含生产构建）。
    后期下线本功能：删除本段 + CooldownDebugToggle 里的速览按钮即可 */
 export const MOOD_CHARGE_PREVIEW_KEY = "banyu-mood-charge-preview";
 export const MOOD_CHARGE_PREVIEW_MS = 60_000;

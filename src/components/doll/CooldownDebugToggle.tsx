@@ -13,8 +13,8 @@ import { useState } from "react";
    星球变化」子开关（60s 循环播放 6 个球，仅测试看效果用；自由切换时
    能量恒满值，速览无意义故隐藏）。
    状态持久化在 localStorage，切换后经 onChanged 通知父组件刷新
-   （如 DollSelectScreen 重算冷却状态）。调用处需自行用
-   process.env.NODE_ENV === "development" 门控渲染，生产构建不出现。
+   （如 DollSelectScreen 重算冷却状态）。生产构建同样渲染
+   （2026-12-09 用户「始终显示」）。
    后期下线速览功能：删除预览按钮 + moodSelection.ts 里
    MOOD_CHARGE_PREVIEW 一段即可。 */
 export function CooldownDebugToggle({

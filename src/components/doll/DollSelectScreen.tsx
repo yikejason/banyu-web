@@ -98,18 +98,17 @@ export function DollSelectScreen({
   return (
     <main className="planet-scene relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6">
       <Starfield />
-      {/* 调试开关（仅 development 渲染）：跳过 24h 冷却；关闭开关会清空
-          记录回到全新未选定状态，此时同步清空选中态，让用户重新做第 1 次选定 */}
-      {process.env.NODE_ENV === "development" && (
-        <CooldownDebugToggle
-          className="absolute bottom-3 left-3"
-          onChanged={() => {
-            const next = getMoodCooldownStatus();
-            setNow(Date.now());
-            setSelected(next.record ? next.record.currentMood : null);
-          }}
-        />
-      )}
+      {/* 调试开关（始终渲染，2026-12-09 用户要求线上也要能用）：跳过 24h 冷却；
+          关闭开关会清空记录回到全新未选定状态，此时同步清空选中态，
+          让用户重新做第 1 次选定 */}
+      <CooldownDebugToggle
+        className="absolute bottom-3 left-3"
+        onChanged={() => {
+          const next = getMoodCooldownStatus();
+          setNow(Date.now());
+          setSelected(next.record ? next.record.currentMood : null);
+        }}
+      />
       <div className="relative z-10 flex w-full max-w-[400px] flex-col items-center">
         <h1 className="text-center text-[1.7rem] font-medium tracking-wide">
           请选择你的心境能量
