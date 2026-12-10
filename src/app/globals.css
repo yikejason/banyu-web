@@ -130,29 +130,164 @@ body {
 }
 
 /* 星球页专属背景（2026-12-07）：山川夜景图替换纯色渐变；
-   2026-12-09 按所选星球三色系换图：蓝漠=冰雪平原 / 澄光=晨光草原 /
-   赤焰=维持原山川夜景不变；电脑/手机版按 md(768px) 断点换竖横构图；
-   闪烁星星是 DOM 点（Starfield 组件），不受影响继续叠加在图上 */
+   2026-12-10 换最新三色系场景图（用户提供的悬浮平台图：蓝漠=冰台 /
+   澄光=金山 / 赤焰=熔岩台，渐进 JPEG）；2026-12-10 手机/桌面分图
+   （用户需求）：手机（默认）= 竖构图 1600×2848 手机版三张，
+   桌面/横屏窗口保留 2000×1156 横构图（见下方媒体查询，按横竖屏
+   ≥1:1 判定）；背景 center 锚定——与 .planet-stage（cover 同几何
+   舞台层）对齐，人物才踩得准平台；闪烁星星是 DOM 点（Starfield
+   组件），不受影响继续叠加在图上 */
 .planet-scene-mountain {
   --planet-bg: url("/planet-mountain.jpg");
-  background: var(--planet-bg) center bottom / cover no-repeat;
+  background: var(--planet-bg) center / cover no-repeat;
 }
 
 .planet-scene-mountain.planet-bg-blue {
-  --planet-bg: url("/planet-blue-mobile.jpg");
+  --planet-bg: url("/planet-scene-blue-mobile.jpg");
 }
 
 .planet-scene-mountain.planet-bg-gold {
-  --planet-bg: url("/planet-gold-mobile.jpg");
+  --planet-bg: url("/planet-scene-gold-mobile.jpg");
 }
 
-@media (min-width: 768px) {
+.planet-scene-mountain.planet-bg-red {
+  --planet-bg: url("/planet-scene-red-mobile.jpg");
+}
+
+/* ===== 背景融合舞台（2026-12-10 参考效果图.jpg 定版）=====
+   人物从内容流迁到全屏舞台层，按参考图比例踩在场景平台上：
+   cover 同几何层——container query 单位复刻 background cover 的贴图矩形，
+   平台在图里的位置 = 舞台里的固定百分比，任意视口都对得上：
+   实测参考图（2656×1536）：人物脚底 ≈92% 头顶 ≈30%（身高 ≈62% 舞台高），
+   能量球心 ≈16%，光束从球下探到 ≈55% 渐隐；平台亮面 ≈66%~80%。 */
+.planet-scene {
+  container-type: size;
+  /* 舞台层按 cover 数学可以宽出视口（裁切对齐用），禁止把它算进文档滚动区 */
+  overflow-x: clip;
+}
+.planet-stage {
+  /* 舞台宽高比跟随当前背景构图：手机（默认）= 竖图 1600/2848 ≈0.562，
+     桌面/宽横屏（下方媒体查询）= 横图 ≈1.729，换图必须同步 */
+  --stage-ar: 0.562;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: max(100%, calc(100cqw / var(--stage-ar)));
+  width: max(100%, calc(100cqh * var(--stage-ar)));
+  z-index: 5;
+  pointer-events: none;
+}
+/* 人物在舞台上的锚定（手机默认）：手机竖图平台亮面 ≈64%~70%、
+   前沿 ≈74%（实测），沿用桌面「前沿下方 12%」的站位 → 脚底 ≈86%；
+   身高 56%（头 ≈30%）让开标题正下方的能量球。
+   桌面/宽横屏窗口（下方媒体查询）保留参考图定版值 */
+.planet-stage .planet-figure {
+  bottom: 14%;
+  height: 56%;
+}
+
+/* ===== 桌面/横屏窗口：电脑端定版不动 =====
+   背景换回横构图三张原版，舞台几何同步横图（脚底 92% / 身高 62%，
+   参考图实测值）。判定用横竖屏（≥1:1）而非性别页的「宽 700px + 3:2」：
+   竖构图映射要求舞台高 ≈ 视口高（stage = cover 矩形），横竖比一旦 ≥1
+   竖图的舞台就会纵向溢出视口把人物拦腰裁掉，接近方形的横窗口走横图
+   反而完整；竖屏窗口不套用本段，走上方手机映射 */
+@media (min-aspect-ratio: 1 / 1) {
   .planet-scene-mountain.planet-bg-blue {
-    --planet-bg: url("/planet-blue-desktop.jpg");
+    --planet-bg: url("/planet-scene-blue.jpg");
   }
 
   .planet-scene-mountain.planet-bg-gold {
-    --planet-bg: url("/planet-gold-desktop.jpg");
+    --planet-bg: url("/planet-scene-gold.jpg");
+  }
+
+  .planet-scene-mountain.planet-bg-red {
+    --planet-bg: url("/planet-scene-red.jpg");
+  }
+
+  .planet-stage {
+    --stage-ar: 1.729;
+  }
+
+  .planet-stage .planet-figure {
+    bottom: 8%;
+    height: 62%;
+  }
+}
+
+/* 能量球→人物的天光雾（2026-12-10 用户「光束的线条去掉，只保留一层
+   薄薄的光雾」定版）：挂在舞台层、figure 之前的 DOM 顺序 = 画在人物
+   「背后」不盖脸；从球心（top 17%，球本体在内容层 z-10 盖住接缝）淡淡
+   一层软光雾贯穿到脚底能量环（bottom 7%）——无光锥折角、无细光线，
+   横向 mask 两端渐隐只剩中间一窄条薄雾；颜色走 mood-* 三色系变量
+   （「白亮分层/球口白泛/空心去锥/SVG 折角/七束细光」各轮均按用户要求
+   整体撤销）
+   ⚠️ stage 内元素百分比都以舞台（=背景 cover 矩形）为基准 */
+.planet-orb-beam {
+  position: absolute;
+  top: 17%;
+  bottom: 7%;
+  left: 50%;
+  width: clamp(160px, 30vw, 380px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.planet-orb-beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--ripple-core) / 0.42) 0%,
+    rgb(var(--ripple-core) / 0.16) 45%,
+    rgb(var(--ripple-core) / 0) 88%
+  );
+  /* 薄雾：横向两端渐隐（中间实、两边无）+ 轻模糊柔化，无任何线条感 */
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 8%,
+    #000 38%,
+    #000 62%,
+    transparent 92%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 8%,
+    #000 38%,
+    #000 62%,
+    transparent 92%
+  );
+  filter: blur(5px);
+}
+/* 光束内星星粒子（2026-12-10 用户需求）：位置由 page.tsx BEAM_DUSTS 行内给，
+   沿光锥流落（从球向脚底方向）+ 明暗闪烁；只用 transform/opacity（性能红线），
+   亮度走 --star-hi 星心色 + --ripple-c 光晕（mood 三色系，beam 元素已带类名） */
+.planet-beam-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgb(var(--star-hi));
+  box-shadow:
+    0 0 5px 1px rgb(var(--ripple-c) / 0.75),
+    0 0 12px 3px rgb(var(--ripple-c) / 0.3);
+  opacity: 0;
+  animation: planet-beam-fall 6s linear infinite;
+}
+@keyframes planet-beam-fall {
+  0% {
+    transform: translate3d(0, -14px, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.95;
+  }
+  78% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(var(--dx, 6px), var(--dy, 100px), 0);
+    opacity: 0;
   }
 }
 
