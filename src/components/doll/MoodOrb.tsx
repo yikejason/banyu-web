@@ -37,7 +37,7 @@ const ORB_CHARGE_FRAMES: Partial<Record<DollId, readonly string[]>> = {
    环/轨道全部按容器百分比定位，尺寸由调用处 className 决定
    （选择页 h-28 w-28，星球页大标题正下方 h-16 w-16）。
    charge（0~1，可选）：动态蓄能效果（星球页 24h 慢慢填满）——
-   配置了蓄能帧图的星球按进度切换帧图（见 ORB_CHARGE_FRAMES，橙光）；
+   配置了蓄能帧图的星球按进度切换帧图（见 ORB_CHARGE_FRAMES，澄光）；
    未配置的星球走 CSS 方案（素材从近乎透明变实体 + 能量层从左向右填充）。
    不传 charge 则不启用（选择页保持原样） */
 export function MoodOrb({
@@ -111,7 +111,7 @@ export function MoodOrb({
           </span>
         </span>
       </span>
-      {/* 球：蓄能帧图模式下按进度切换帧图（橙光）；否则用原球体素材。
+      {/* 球：蓄能帧图模式下按进度切换帧图（澄光）；否则用原球体素材。
           帧图模式不做透明度渐变/液面填充（帧图已表达空→满），
           3D 光环/轨迹/星点动效完全不变 */}
       <span className="orb3d-body">

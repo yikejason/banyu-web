@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
    2026-12-09 用户「标题正下方放对应心境能量球，取消下方小字（常态/忧伤/愤怒）」）：
    进入哪颗星球就显示它的名字 + 对应能量球；accent 色与娃娃 ring 色一致（见 dolls.ts） */
 const ENTRY_NAME: Record<DollFamily, string> = {
-  gold: "橙光",
+  gold: "澄光",
   blue: "蓝漠",
   red: "赤焰",
 };

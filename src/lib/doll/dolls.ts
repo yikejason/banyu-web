@@ -13,9 +13,9 @@ export const DOLL_OPTIONS: {
   ring: string;
   family: DollFamily;
 }[] = [
-    { id: "liujin", label: "澄光", hint: "（常态）", src: "/dolls/chengguang.png", ring: "#f6c86a", family: "gold" },
-    { id: "feiyan", label: "蓝漠", hint: "（忧伤）", src: "/dolls/lanmo.png", ring: "#7ec8ff", family: "blue" },
-    { id: "jingchuan", label: "赤焰", hint: "（愤怒）", src: "/dolls/chiyan.png", ring: "#ff8fa6", family: "red" },
+    { id: "liujin", label: "澄光", hint: "（常态）", src: "/dolls/chengguang.png", ring: "#f7d78e", family: "gold" },
+    { id: "feiyan", label: "蓝漠", hint: "（忧伤）", src: "/dolls/lanmo.png", ring: "#89b8d9", family: "blue" },
+    { id: "jingchuan", label: "赤焰", hint: "（愤怒）", src: "/dolls/chiyan.png", ring: "#e86b74", family: "red" },
   ];
 
 const KEY = "banyu-doll";

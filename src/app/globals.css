@@ -130,7 +130,7 @@ body {
 }
 
 /* 星球页专属背景（2026-12-07）：山川夜景图替换纯色渐变；
-   2026-12-09 按所选星球三色系换图：蓝漠=冰雪平原 / 橙光=晨光草原 /
+   2026-12-09 按所选星球三色系换图：蓝漠=冰雪平原 / 澄光=晨光草原 /
    赤焰=维持原山川夜景不变；电脑/手机版按 md(768px) 断点换竖横构图；
    闪烁星星是 DOM 点（Starfield 组件），不受影响继续叠加在图上 */
 .planet-scene-mountain {
@@ -2850,8 +2850,9 @@ body {
 /* ===== 星球页入场标题（2026-12-08 用户「删掉伴语星球/把感受留下标题，
    替换为每个星球进入的文字」；2026-12-09 用户「标题正下方放对应心境
    能量球（MoodOrb 组件），取消下方小字（常态/忧伤/愤怒）」）：
-   行楷复用 gender-title-brush；渐变字面 + 同色柔光按 mood-* 三色系走；
-   入场动画仅 transform/opacity（v27 性能红线） ===== */
+   2026-12-10 按参考图定版：标题统一思源宋体 SemiBold（--font-noto-serif，
+   见 layout.tsx），文字柔和单色 + 低强度同色柔光，无粗描边，字距放宽；
+   渐变字面按 mood-* 三色系走；入场动画仅 transform/opacity（v27 性能红线） ===== */
 .planet-entry-head {
   margin-top: clamp(0.2rem, 1.6dvh, 1.2rem);
 }
@@ -2863,36 +2864,59 @@ body {
   gap: 0.6rem;
 }
 
-/* 三色系 accent（与 dolls.ts 各星球 ring 色一致） */
+/* 三色系 accent（2026-12-10 参考图定版色板，与 dolls.ts ring 色一致）：
+   蓝漠 #89b8d9 冰调浅蓝 / 澄光 #f7d78e 柔和暖金 / 赤焰 #e86b74 温润红；
+   --entry-grad = 字面渐变（2026-12-10 按参考图逐带取色校准：全程透亮、
+   只轻微微加深，不混暗色——旧版底部混 #1d2430 会让下半截发闷发灰）；
+   --entry-glow = 标题外柔光（淡淡的浅一档同色，弱发光不加粗黑描边） */
+/* --entry-fill = 澄光专用字内泛光（2026-12-10 三次定版）：
+   字面整体统一暖金 #f6cd8a（参考图实测核心色，不再上下渐变变橙），
+   泛光做在字内部——中央奶油金光斑（rgba 白金，低强度）叠加在纯色字面上，
+   全部背景裁切进字形，看起来像字自己透光；--entry-glow-filter: none
+   = 去掉外部 drop-shadow 辉光（用户「不是外部泛光」） */
 .planet-entry-title.mood-gold {
-  --entry-accent: #f6c86a;
+  --entry-accent: #f7d78e;
+  --entry-glow: #f9e3ad;
+  --entry-glow-filter: none;
+  --entry-fill:
+    radial-gradient(
+      120% 95% at 50% 45%,
+      rgba(255, 246, 205, 0.68) 0%,
+      rgba(255, 246, 205, 0.28) 48%,
+      rgba(255, 246, 205, 0) 72%
+    ),
+    linear-gradient(#f6cd8a, #f6cd8a);
 }
 .planet-entry-title.mood-blue {
-  --entry-accent: #7ec8ff;
+  --entry-accent: #89b8d9;
+  --entry-glow: #c7e0f5;
+  --entry-grad: #f0f5f9 0%, #dce9f6 30%, #bfdbf5 60%, #a9c4e7 100%;
 }
 .planet-entry-title.mood-red {
-  --entry-accent: #ff8fa6;
+  --entry-accent: #e86b74;
+  --entry-glow: #f0a3a9;
+  --entry-grad: #ea8f8e 0%, #ec6760 32%, #ee5e58 64%, #f0826f 100%;
 }
 
-/* 名字：两个行楷大字，渐变填充（上亮下沉）+ 同色柔光；
-   drop-shadow 是静态绘制不逐帧，背景渐变字面替代已被否决过的糊字光晕 */
+/* 名字：思源宋体 SemiBold 两个大字，渐变填充（按参考图字面逐带取色）+
+   低强度同色柔光；drop-shadow 是静态绘制不逐帧，背景渐变字面替代
+   已被否决过的糊字光晕 */
 .planet-entry-name {
-  font-family: "gender-title-brush", "KaiTi", "STKaiti", serif;
+  font-family: var(--font-noto-serif), "Noto Serif SC", "Source Han Serif SC",
+    "STSong", serif;
+  font-weight: 600;
   font-size: clamp(3.4rem, 15vw, 4.6rem);
   line-height: 1.08;
-  letter-spacing: 0.16em;
-  margin-right: -0.16em; /* 抵消尾字距，保持视觉居中 */
-  background: linear-gradient(
-    180deg,
-    #ffffff 0%,
-    color-mix(in srgb, var(--entry-accent) 72%, #ffffff) 38%,
-    var(--entry-accent) 62%,
-    color-mix(in srgb, var(--entry-accent) 45%, #241436) 100%
-  );
+  letter-spacing: 0.18em;
+  margin-right: -0.18em; /* 抵消尾字距，保持视觉居中 */
+  background: var(--entry-fill, linear-gradient(180deg, var(--entry-grad)));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 16px color-mix(in srgb, var(--entry-accent) 42%, transparent));
+  filter: var(
+    --entry-glow-filter,
+    drop-shadow(0 3px 14px color-mix(in srgb, var(--entry-glow) 36%, transparent))
+  );
   animation: planet-entry-in 1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
