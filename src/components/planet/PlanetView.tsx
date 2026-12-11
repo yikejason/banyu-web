@@ -58,9 +58,6 @@ export function PlanetView({
   onSelect?: (id: string) => void;
   character?: "boy" | "girl" | null;
 }) {
-  const fill = `hsl(${visual.hue} ${visual.chroma}% ${46 - visual.glow * 6}%)`;
-  const glow = 0.35 + visual.glow * 0.55;
-  const gid = `planet-${visual.hue}-${visual.weather}`;
   // 三色系优先取所选星球；没选过（老用户/直接进）才按情绪 hue 推断
   const moodFamily = family ?? moodFamilyForHue(visual.hue);
   // 站立原图（2026-12-08 用户「回退到这个时候」定版；视频重抠的
@@ -71,62 +68,9 @@ export function PlanetView({
     /* flex 拉伸链取高度（h-full 百分比在 min-h 派生高度链上会解析失败）；
        根容器铺满标题以下的剩余空间，人物放大到接近占满下半部分 */
     <div className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-4">
+      {/* 星球圆球已移除（2026-12-08 用户「背后这个圆球也删掉」）：不再渲染
+          aura 光晕与 SVG 星球本体；容器保留，作为心情轨迹星点（traces）的定位层 */}
       <div className="relative h-72 w-72 md:h-80 md:w-80">
-        <div
-          className="planet-aura pointer-events-none absolute inset-[12%] rounded-full"
-          style={{
-            background: `radial-gradient(circle, ${fill} 0%, transparent 70%)`,
-            opacity: glow,
-          }}
-        />
-        <svg viewBox="0 0 240 240" className="absolute inset-0 size-full">
-          <defs>
-            <radialGradient id={`${gid}-core`} cx="36%" cy="30%">
-              <stop offset="0%" stopColor="#fff" stopOpacity={0.7} />
-              <stop offset="42%" stopColor={fill} />
-              <stop offset="100%" stopColor={fill} stopOpacity={0.85} />
-            </radialGradient>
-            <filter id={`${gid}-glow`} x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="7" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <circle cx="120" cy="118" r="78" fill={fill} opacity={glow * 0.35} filter={`url(#${gid}-glow)`} />
-          <circle cx="120" cy="118" r="58" fill={`url(#${gid}-core)`} />
-          {visual.weather === "mist" && (
-            <ellipse cx="120" cy="118" rx="70" ry="18" fill="#fff" opacity="0.16" />
-          )}
-          {visual.weather === "rain" &&
-            [0, 1, 2, 3, 4].map((i) => (
-              <line
-                key={i}
-                x1={90 + i * 14}
-                y1="62"
-                x2={82 + i * 14}
-                y2="92"
-                stroke="#cfe4ff"
-                strokeWidth="2"
-                opacity="0.45"
-              />
-            ))}
-          {visual.weather === "aurora" && (
-            <path
-              d="M55 100 C 95 58, 140 142, 185 88"
-              fill="none"
-              stroke="#f0b7ff"
-              strokeWidth="6"
-              opacity="0.45"
-            />
-          )}
-          {visual.weather === "eclipse" && (
-            <circle cx="138" cy="106" r="50" fill="#0d0a16" opacity="0.55" />
-          )}
-        </svg>
-        {/* 娃娃球（能量球）已移除（2026-12-07 用户要求）：无论从娃娃选择还是
-            男女选择进入，星球页不再渲染能量球及其旋转环 */}
         {traces.slice(0, 8).map((trace, i) => {
           const angle = (i / Math.max(traces.length, 8)) * Math.PI * 2 - Math.PI / 2;
           const left = 50 + 38 * Math.cos(angle);

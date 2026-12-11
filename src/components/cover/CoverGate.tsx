@@ -2,23 +2,46 @@
 
 import { CoverScreen } from "@/components/cover/CoverScreen";
 import { DollSelectScreen } from "@/components/doll/DollSelectScreen";
+import { useOptionalToast } from "@/components/m3/Toast";
 import { MoodSelectScreen } from "@/components/mood/MoodSelectScreen";
-import { setDoll } from "@/lib/doll/dolls";
-import { setMoodCompanion } from "@/lib/mood/companion";
+import {
+  commitMoodSelection,
+  getMoodSelection,
+  isMoodCooldownDisabled,
+} from "@/lib/doll/moodSelection";
+import { getMoodCompanion, setMoodCompanion } from "@/lib/mood/companion";
 import { ensureDeviceVault } from "@/lib/storage/vault";
-import { useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 type Gate = "cover" | "mood" | "doll" | "app";
 
-/* 2026-12-07 用户「点击刷新希望回到首页 而不是还是在这3个tab页」：
-   移除原 sessionStorage 跳过逻辑（banyu-cover-entered），每次进入/刷新
-   都从封面首页开始走完整流程（首页 → 选人物 → 选娃娃 → 应用） */
+interface CoverGateContextValue {
+  returnToCover: () => void;
+}
+
+const CoverGateContext = createContext<CoverGateContextValue>({
+  returnToCover: () => {},
+});
+
+export function useCoverGate() {
+  return useContext(CoverGateContext);
+}
+
+/* 入口门控：
+   - 已有本地心境记录（currentMood + selectTime）：刷新/再次进入直接进入对应心境场景
+     （同时跳过封面与性别选择页，沿用上次记住的人物角色）
+   - 尚未选定心境：从封面页走完整流程（封面 → 选人物 → 选心境 → 星球页）
+   - 在应用内点击「返回首页」可回到封面重新进入选择流程（受 24h 冷却规则约束） */
 export function CoverGate({ children }: { children: React.ReactNode }) {
-  const [gate, setGate] = useState<Gate>("cover");
+  const toast = useOptionalToast();
+  const [gate, setGate] = useState<Gate | null>(null);
   const [ready, setReady] = useState(false);
   const [entering, setEntering] = useState(false);
 
   useEffect(() => {
+    const saved = getMoodSelection();
+    setGate(saved ? "app" : "cover");
+
     ensureDeviceVault()
       .then(() => setReady(true))
       .catch(() => setReady(true));
@@ -31,15 +54,27 @@ export function CoverGate({ children }: { children: React.ReactNode }) {
     }
   }, [entering, ready, gate]);
 
-  if (gate === "app" && ready) return <>{children}</>;
+  const returnToCover = useCallback(() => {
+    setEntering(false);
+    setGate("cover");
+  }, []);
 
-  if (gate === "app" && !ready) {
-    return <CoverScreen onEnter={() => {}} busy />;
+  if (gate === null || (gate === "app" && !ready)) {
+    return <main className="planet-scene min-h-dvh" aria-busy="true" />;
+  }
+
+  if (gate === "app") {
+    return (
+      <CoverGateContext.Provider value={{ returnToCover }}>
+        {children}
+      </CoverGateContext.Provider>
+    );
   }
 
   if (gate === "mood") {
     return (
       <MoodSelectScreen
+        initialSelected={getMoodCompanion()}
         onConfirm={(id) => {
           setMoodCompanion(id);
           setGate("doll");
@@ -52,8 +87,14 @@ export function CoverGate({ children }: { children: React.ReactNode }) {
     return (
       <DollSelectScreen
         onConfirm={(id) => {
-          setDoll(id);
-          setGate("app");
+          const res = commitMoodSelection(id);
+          if (res.ok) {
+            // 自由切换（调试开关开启）时不弹冷却提示（2026-12-09 用户要求）
+            if (res.action === "switch_locked" && !isMoodCooldownDisabled()) {
+              toast?.("已切换心境，进入 24 小时冷却");
+            }
+            setGate("app");
+          }
         }}
       />
     );

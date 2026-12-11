@@ -19,6 +19,10 @@ export function useToast(): ToastFn {
   return toast;
 }
 
+export function useOptionalToast(): ToastFn | null {
+  return useContext(ToastContext);
+}
+
 let nextId = 0;
 const AUTO_DISMISS_MS = 2600;
 
