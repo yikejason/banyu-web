@@ -6,6 +6,7 @@ import { MoodOrb } from "@/components/doll/MoodOrb";
 import { PlanetView } from "@/components/planet/PlanetView";
 import { Starfield } from "@/components/planet/Starfield";
 import { PlanetWelcomeVoice } from "@/components/planet/PlanetWelcomeVoice";
+import BoyIdleVideo, { type BoyVideoState } from "@/components/planet/BoyIdleVideo";
 import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
 import { listEmotions } from "@/lib/emotion/repository";
 import { mapEmotion } from "@/lib/emotion/mapEmotion";
@@ -118,6 +119,12 @@ export default function HomePage() {
   // 标题能量球蓄能进度（0~1）：自本轮选定起 24h 线性填满，30s 刷新推动填充。
   // 初始值直接计算（而非等 effect），避免进入星球页瞬间闪一下空心球
   const [charge, setCharge] = useState(() => getMoodChargeProgress());
+  // 男生人物视频状态（由 BoyIdleVideo 回调驱动）："video"=起播 → main 挂
+  // .pl-video-on（背景推镜切 JS 变量驱动）+ figure 挂 .pl-video-run（光圈/
+  // 星光随 --fx-scale 跟随、figure 不做 CSS 推镜）；"fallback"=视频不可用，
+  // 维持静态定版行为。推镜时钟/曲线统一在 BoyIdleVideo 的 rAF 里（见
+  // globals.css 顶部「进场推镜」说明）
+  const [boyVideoState, setBoyVideoState] = useState<BoyVideoState>("idle");
 
   useEffect(() => {
     setCompanionId(getMoodCompanion());
@@ -150,10 +157,25 @@ export default function HomePage() {
     companionId === "tender" ? "girl" : companionId ? "boy" : null;
   // 站立原图（2026-12-08 用户「回退到这个时候」定版；视频重抠的
   // boy-stand2~7 均被否——透视缩脚/质感差，别再主动换）
+  // 2026-12-14 男生 = 抠像人物视频（首帧对齐静态站位，推镜烘在视频里，
+  // 见 BoyIdleVideo.tsx 与 globals.css .planet-char-video）；girl.png
+  // 提亮版（2026-12-13 scripts/brighten-girl.mjs）
   const standBg = `url(${character === "boy" ? "/gender/boy.png" : "/gender/girl.png"})`;
 
   return (
-    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
+    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} ${
+      boyVideoState === "video" ? "pl-video-on" : ""
+    } relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
+      {/* 视频模式专用背景层（双层嵌套）：JS 逐帧写 scale 的推镜载体——
+          外层 = 冻结后画框缩放分量（锚点头部），内层 = 烘焙推镜分量
+          （锚点画面 56% 高），两层复合精确复刻人物层的复合变换（见
+          globals.css .planet-video-bg-outer / .planet-video-bg）；
+          非视频模式 display:none 走 ::before 的 CSS 动画 */}
+      {boyVideoState === "video" && (
+        <span aria-hidden className="planet-video-bg-outer">
+          <span aria-hidden className="planet-video-bg" />
+        </span>
+      )}
       <Starfield />
       {/* 进入/切换星球：厚重人声欢迎语（欢迎进入——XX心境，见 welcomeVoice.ts） */}
       <PlanetWelcomeVoice family={entryFamily} />
@@ -210,10 +232,11 @@ export default function HomePage() {
             aria-hidden
             className={`planet-figure pointer-events-none absolute left-1/2 z-10 block -translate-x-1/2 mood-${entryFamily} ${
               character === "boy" ? "pl-char-boy" : "pl-char-girl"
-            }`}
+            } ${boyVideoState === "video" ? "pl-video-run" : ""}`}
           >
             {/* 脚下涟漪（2026-12-07 用户「光环应该在脚下面」）：垫在人物图层之下，
-                环弧不扫过鞋面；feet-glow 接触阴影同样垫底 */}
+                环弧不扫过鞋面；feet-glow 接触阴影已按 2026-12-14 用户
+                「脚下有点阴影 去掉」移除 */}
             <span className="gender-fx" aria-hidden key={entryFamily}>
               <span className="gender-ripple-dent" aria-hidden />
               <span className="gender-ripple">
@@ -227,30 +250,53 @@ export default function HomePage() {
                 <i />
               </span>
             </span>
-            <span className="gender-feet-glow" aria-hidden />
-            {/* 站立原图轮廓光层：原图剪影 + 同色描边闪烁（wrapper/inner 双层） */}
-            <span aria-hidden className="planet-char-stand-rim">
+            {/* 静态人物剪影光效（轮廓光/淡黄填充/流动光带，2026-12-08 定版）：
+                只保留给女生静态层。男生 2026-12-14 用户「背景那个静态人物图片
+                现在还有阴影 不需要 去掉他」——视频人物与静态剪影同位后，这层
+                金色剪影就是人物身后的多余残影，整体移除（CSS 类留给女生） */}
+            {character === "girl" && (
+              <>
+                {/* 站立原图轮廓光层：原图剪影 + 同色描边闪烁（wrapper/inner 双层） */}
+                <span aria-hidden className="planet-char-stand-rim">
+                  <span
+                    aria-hidden
+                    className="planet-char-stand-rim-in"
+                    style={{
+                      backgroundImage: standBg,
+                    }}
+                  />
+                </span>
+                {/* 淡黄填充光 + 流动光带：以站立剪影为 mask（见 globals.css），
+                    clip-path 自底部向上擦除 + 亮色光带沿轮廓上扫；人物完全静止 */}
+                <span aria-hidden className="planet-char-rise" />
+                <span aria-hidden className="planet-char-rise-edge" />
+              </>
+            )}
+            {/* 站立层：男生=无背景人物视频（源 1.mp4 RVM 抠像；首帧与静态
+                站位逐像素对齐，推镜由 rAF 单时钟驱动背景/光圈/画框同步，
+                见 BoyIdleVideo.tsx 与 globals.css 顶部「进场推镜」说明）；
+                视频不可用回退静态原图（维持静态定版行为）；女生=站立原图
+                完全静止（2026-12-08 用户定版） */}
+            {character === "boy" ? (
+              <BoyIdleVideo
+                fallbackSrc="/gender/boy.png"
+                onState={setBoyVideoState}
+              />
+            ) : (
               <span
                 aria-hidden
-                className="planet-char-stand-rim-in"
+                className="planet-char-stand"
                 style={{
                   backgroundImage: standBg,
                 }}
               />
-            </span>
-            {/* 淡黄填充光 + 流动光带（2026-12-08 用户需求定版）：以站立剪影为
-                mask（见 globals.css），clip-path 自底部向上擦除 + 亮色光带沿轮廓
-                上扫；人物完全静止 */}
-            <span aria-hidden className="planet-char-rise" />
-            <span aria-hidden className="planet-char-rise-edge" />
-            {/* 站立原图层：完全静止（无踏步/摇曳/落地，2026-12-08 用户定版） */}
-            <span
-              aria-hidden
-              className="planet-char-stand"
-              style={{
-                backgroundImage: standBg,
-              }}
-            />
+            )}
+            {/* 人物流光（2026-12-14 用户「光效继续流动」）：视频冻结后源片
+                流光停在冻结帧，叠一层剪影 mask 循环光带持续上扫，随人物
+                一起缩放（见 globals.css .planet-char-flow） */}
+            {character === "boy" && (
+              <span aria-hidden className="planet-char-flow" />
+            )}
             {/* 光环溅射星光：金点从环内生成上浮渐隐、循环（参考 1初版.mp4） */}
             <span aria-hidden className="planet-spark-dust">
               {SPARK_DUSTS.map((s, i) => (
