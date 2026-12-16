@@ -167,9 +167,11 @@ export default function HomePage() {
       boyVideoState === "video" ? "pl-video-on" : ""
     } relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
       {/* 视频模式专用背景层（双层嵌套）：JS 逐帧写 scale 的推镜载体——
-          外层 = 冻结后画框缩放分量（锚点头部），内层 = 烘焙推镜分量
-          （锚点画面 56% 高），两层复合精确复刻人物层的复合变换（见
-          globals.css .planet-video-bg-outer / .planet-video-bg）；
+          外层 = 画框过扫描分量 S（锚点头部，全程跟随，把画框底边压到
+          屏幕之下让腿部滑到界面边缘才出画），内层 = 与人物完全相同的
+          烘焙推镜分量 sb（锚点画面 56% 高），复合后与人物脚部同步（见
+          globals.css .planet-video-bg-outer / .planet-video-bg 与
+          BoyIdleVideo.tsx OVERSCAN_K）；
           非视频模式 display:none 走 ::before 的 CSS 动画 */}
       {boyVideoState === "video" && (
         <span aria-hidden className="planet-video-bg-outer">
@@ -291,12 +293,8 @@ export default function HomePage() {
                 }}
               />
             )}
-            {/* 人物流光（2026-12-14 用户「光效继续流动」）：视频冻结后源片
-                流光停在冻结帧，叠一层剪影 mask 循环光带持续上扫，随人物
-                一起缩放（见 globals.css .planet-char-flow） */}
-            {character === "boy" && (
-              <span aria-hidden className="planet-char-flow" />
-            )}
+            {/* 人物流光层已移除（2026-12-16 用户「推进过程的最后几秒人物
+                身上的这个光不要有」），原因见 globals.css 流光段注释 */}
             {/* 光环溅射星光：金点从环内生成上浮渐隐、循环（参考 1初版.mp4） */}
             <span aria-hidden className="planet-spark-dust">
               {SPARK_DUSTS.map((s, i) => (

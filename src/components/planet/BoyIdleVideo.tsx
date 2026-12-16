@@ -10,36 +10,55 @@ import { useEffect, useRef, useState } from "react";
  * 页面几何（2026-12-14 用户「一开始不应该这么小 而应该放在静态人物这个
  * 位置」）：画框放大到 198.6% figure 高（top -82.5%），首帧人物与静态
  * boy.png 站位逐像素对齐（见 globals.css .planet-char-video）。
- * 推镜驱动（2026-12-14 用户「背景的推进速度和人物要一样」+「最后陷进去
- * 了 不能陷进去」+「推进卡顿」+「最后表情不对」）：rAF 单时钟两阶段——
- * 阶段一（0→5s）视频播放表情弧线（闭眼→抬头睁眼→闭眼低头），烘焙推镜
- * s_b(t) 同时驱动背景（0.94×s_b）与光圈星光；阶段二视频定格在冥想姿态
- * （5s 处眼睛完全闭合、头部低垂，头部位于画面 39.1% 高、天然低于能量
- * 球区域），虚拟时钟续推，画框以头部为锚点（transform-origin 39.14%）
- * 按衔接速率放大——头部保持原位、画框底缘移出视口无切割，背景用
- * 「内层烘焙缩放 × 外层画框缩放」双层嵌套复合同一复合变换。直接写各层
- * style.scale 而不走 main 的 CSS 变量：自定义属性继承会令整棵子树逐帧
- * 重算样式（卡顿根源），已配合 will-change 预提升合成层。
- * 冻结帧锁定：IAB/移动端在页面隐藏时会把视频重置回 0 并暂停——冻结后
- * 内容必须停在冻结帧，被外部重置就恢复定位并保持暂停。
+ * 推镜驱动（2026-12-16 用户「腿部不要陷进地下 自然推进到界面边缘 推进
+ * 要平滑 不要抖动」重构）：rAF 单时钟两阶段，时钟取「已呈现帧」的
+ * mediaTime——源片 24fps，像素逐帧跳变；若背景按插值的 currentTime
+ * 平滑推进，脚部与平台每帧相对错动即腿部抖动，rVFC 锁步后帧间所有
+ * 图层一起保持不动。0→5s 播放源片：烘焙曲线 s_b(t) 驱动背景内层与
+ * 脚下光圈/星光，画框过扫描 S=1+K(s_b−1) 驱动 figure 外层与背景外层
+ * ——脚部与平台严格同步，且画框底边先落到屏幕底边之下，腿部沿地面
+ * 滑到界面边缘才出画（不再半空裁断＝陷进地下）。视频 0→8s 连续播放
+ * 不冻结（2026-12-16 用户「播放着后面为什么就定格不动了」，原 5s 定格
+ * +虚拟推镜方案废弃），人物全程呼吸动作。8s 结束后定格到 SETTLE_AT 帧
+ * （逐帧实测双脚最平、头部最正的立正帧，2026-12-16 用户「播放完最后
+ * 定格在立正的一帧」），按实测人物高度比反向 scale + translate 把脚底
+ * 钉回首帧平台站位；页面状态保持 "video"，背景双层留 scale 1，::before
+ * 动画不重播。直接写各层 style.scale，避免 main 上继承式
+ * CSS 变量造成整棵子树逐帧重算样式。
  * onState 驱动 main 的 .pl-video-on 与 figure 的 .pl-video-run；
  * onLit（推近尾声/回退）当前无人消费。
- * 兜底：Safari/iOS 对 VP9 alpha 支持不完整、视频加载失败、自动播放被拦、
- * 3s 内没起播 → 回退静态 boy.png。
+ * 兜底：Safari/iOS、部分安卓浏览器不支持 VP9 alpha、视频加载失败、
+ * 自动播放被拦、3s 内没起播 → 隐藏视频并回退静态 boy.png。
  */
 
 /* 首帧看门狗：超时仍没起播就当视频不可用，回退静态原图 */
 const FIRST_FRAME_TIMEOUT = 3000;
 
-/* 冻结点（视频内容秒）：源片表情弧线 0s 闭眼低头 → 1s 抬头睁眼 → 4s 起
-   闭眼低头，5s 处眼睛完全闭合、头部低垂（冥想定格姿态），且此帧头部位
-   于画面 39.1% 高——天然低于页面上能量球区域（舞台 17~25%），冻结后以
-   头部为锚点放大画框，头部保持原位不与能量球相撞，画框底缘随之移出
-   视口（用户「最后表情不对」「不能陷进去」） */
-const FREEZE_AT = 5.0;
-/* 推镜曲线在冻结点的速率（每秒缩放增量）：冻结后画框放大速率与之衔接，
-   总进度速率连续不顿挫 */
-const SB_SLOPE_AT_FREEZE = 0.1;
+/* 画框过扫描系数（2026-12-16 用户「腿部不要陷进地下 自然推进到界面
+   边缘」）：画框首帧与静态站位对齐后，底边正好停在舞台 95% 高处（屏幕
+   底边上方 5%）——腿一越过画框底边就被半空裁断，看起来是陷进地里。
+   阶段一在烘焙推镜 sb 之上给 figure 外层与背景外层叠加 S=1+K(sb−1)，
+   把画框底边压到屏幕底边之下：腿触到画框底边时 sb≈1.226，需 S≥1.074
+   （即 K≥0.327 的硬性下限），取 0.35 留出逐帧量化的余量。首帧 S=1，
+   不动 2026-12-14 的静态站位对齐。 */
+const OVERSCAN_K = 0.35;
+/* 终帧定格参数（2026-12-16 用户「播放完在人物视频里选一帧立正的最后
+   定格」）：源片 0~3s 逐帧 alpha-bbox 实测「立正程度」——双脚左右最低
+   点高差 feetDy、头部/躯干水平中心偏差 headOff。首帧 feetDy=+4（全尺寸
+   8px，左脚微前）、headOff=−1.2（头略偏）；t=1.2s 双脚齐平（+1≈2px）、
+   头部最居中（−0.3），故选为定格帧。该帧烘焙缩放已把人物放大（半尺寸
+   canvas 人物高 313 vs 首帧 307），定格时反向补偿： */
+const SETTLE_AT = 1.2;
+/* 人物高度补偿 = bboxH(首帧)/bboxH(1.2s) = 307/313（同法实测）。
+   ⚠️ 补偿值同时写死在 CSS .planet-char-video-settle（停靠视频用），
+   两处需手动同步 */
+const SETTLE_SCALE = 0.9808;
+/* 脚底钉回：默认中心原点缩放后脚底落在 85.07% 舞台高（中心 39.4% +
+   (85.96−39.4)×0.9808；1.2s 帧脚底在画面 91.87% 高 → 未补偿时舞台
+   85.96%），比首帧脚底 85.62% 高 0.55% 舞台高；换算为元素高的 0.5%，
+   加在居中 translate 之后（独立属性顺序 translate→scale，缩放围绕
+   元素中心，平移整体下移） */
+const SETTLE_TRANSLATE_Y = 0.5;
 
 /* 推镜曲线表 [视频秒, 缩放]：源片实测（头部宽度刚性特征与头脚距混合），
    不动点≈画面 56% 高；线性插值、末端夹取 */
@@ -81,9 +100,13 @@ export default function BoyIdleVideo({
   onState,
   onLit,
 }: Props) {
-  /* png=静态原图（视频不可用回退）；video=人物视频（原生 alpha） */
-  const [mode, setMode] = useState<"png" | "video">("png");
+  /* loading=起播前静态占位；png=视频不可用回退；video=已验证透明通道的人物视频 */
+  const [mode, setMode] = useState<"loading" | "png" | "video">("loading");
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  /* 终帧停靠视频（同源第二解码器）：提前 seek 到立正帧暂停待命，推镜
+     结束时与主视频原子切换——主视频回 seek 的解码停顿不占画面
+     （2026-12-16 用户「回退到立正状态有点卡顿 需要立即切到立正画面」） */
+  const settleRef = useRef<HTMLVideoElement | null>(null);
   /* 回调走 ref：effect 只随 src 跑一次，不因父组件重渲染重启视频 */
   const onStateRef = useRef(onState);
   const onLitRef = useRef(onLit);
@@ -115,6 +138,26 @@ export default function BoyIdleVideo({
     };
     const onPlaying = () => {
       if (released) return;
+      /* 部分安卓浏览器会成功播放 VP9，却忽略 alpha，把源片金色背景整块
+         显示出来。源片左上角必为透明，读取该像素即可识别这种情况。 */
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1;
+        canvas.height = 1;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          fallback();
+          return;
+        }
+        context.drawImage(video, 0, 0, 1, 1, 0, 0, 1, 1);
+        if (context.getImageData(0, 0, 1, 1).data[3] >= 16) {
+          fallback();
+          return;
+        }
+      } catch {
+        fallback();
+        return;
+      }
       playing = true;
       setMode("video");
       onStateRef.current?.("video");
@@ -144,15 +187,10 @@ export default function BoyIdleVideo({
     };
   }, [src]);
 
-  /* 推镜单时钟两阶段驱动（见文件头注释）：视频起播后每帧把进度直接写到
-     各层 style.scale——不走 main 上的 CSS 变量：自定义属性继承会让整棵
-     子树逐帧重算样式（卡顿根源），直接写元素自身只触发该层合成更新。
-     阶段一（0→FREEZE_AT）：视频播放表情弧线，烘焙推镜 s_b(t) 同时驱动
-     背景（0.94×s_b）与光圈星光（s_b），单一锚点天然锁定。
-     阶段二（冻结后）：视频定格在冥想姿态，虚拟时钟续推——画框以头部为
-     锚点按衔接速率放大（头部保持原位、底缘移出视口），背景用「内层烘焙
-     缩放 × 外层画框缩放」双层嵌套精确复合同一复合变换，光圈星光按总
-     进度缩放（此时已随脚部出画，不可见） */
+  /* 推镜单时钟驱动（图层分工见文件头注释）：视频 0→8s 连续播放不冻结
+     （2026-12-16 用户「播放着后面为什么就定格不动了」），所有图层按
+     「已呈现帧」的 mediaTime 锁步取值，帧间保持不动，与 24fps 像素零
+     相对错动。 */
   useEffect(() => {
     if (mode !== "video") return;
     const video = videoRef.current;
@@ -165,7 +203,6 @@ export default function BoyIdleVideo({
       ripple: scene.querySelector<HTMLElement>(".gender-fx"),
       sparks: scene.querySelector<HTMLElement>(".planet-spark-dust"),
       stars: scene.querySelector<HTMLElement>(".gender-ripple-stars"),
-      flow: scene.querySelector<HTMLElement>(".planet-char-flow"),
       figure: scene.querySelector<HTMLElement>(".planet-figure"),
     };
     const lastValues = new Map<HTMLElement, string>();
@@ -178,66 +215,108 @@ export default function BoyIdleVideo({
       }
     };
 
+    /* rVFC 锁步时钟：video.currentTime 是插值的连续时间，背景按它平滑
+       推进而人物像素逐帧跳变，脚部/平台接触线每帧相对错动（腿部抖动）。
+       改取已呈现帧的 mediaTime：背景与人物同一帧时刻取曲线，无 rVFC 的
+       浏览器回退 currentTime（退化为旧行为）。 */
+    let mediaT = 0;
+    let vfcId = 0;
+    const hasVFC = typeof video.requestVideoFrameCallback === "function";
+    const onVideoFrame = (_now: number, meta: { mediaTime: number }) => {
+      mediaT = meta.mediaTime;
+    };
+
+    /* 终帧预载：停靠视频提前 seek 到立正帧（解码成本在进场早期支付），
+       seeked 后即可零解码原子切换。 */
+    const settle = settleRef.current;
+    let settleReady = false;
+    if (settle) {
+      settle.pause();
+      if (settle.readyState >= 2 && Math.abs(settle.currentTime - SETTLE_AT) <= 0.05) {
+        settleReady = true;
+      } else {
+        settle.addEventListener(
+          "seeked",
+          () => {
+            settleReady = true;
+          },
+          { once: true },
+        );
+        const prepSeek = () => {
+          settle.currentTime = SETTLE_AT;
+        };
+        if (settle.readyState >= 1) prepSeek();
+        else settle.addEventListener("loadedmetadata", prepSeek, { once: true });
+      }
+    }
+
     let raf = 0;
     let cancelled = false;
-    let frozen = false;
-    let freezeWall = 0;
-    const sbAtFreeze = pushScale(FREEZE_AT);
-
-    /* 冻结帧锁定：IAB/移动端在页面隐藏时会把视频重置回 0 并暂停——冻结后
-       内容必须停在冻结帧，被外部重置就恢复定位并保持暂停（2026-12-14
-       用户「最后直接回到视频最开始的位置停下来」：重置后人物内容瞬变
-       第 0 帧小全身，看起来就是缩放中的角色弹回了开头）。监听器覆盖
-       推镜停摆后的静置期（页面隐藏时媒体事件照常派发） */
-    const enforceFreezeFrame = () => {
-      if (cancelled || !frozen) return;
-      if (!video.seeking && Math.abs(video.currentTime - FREEZE_AT) > 0.2) {
-        video.currentTime = FREEZE_AT;
-      }
-      if (!video.paused) video.pause();
-    };
-    const onFrozenMediaEvent = () => enforceFreezeFrame();
+    let settled = false;
 
     const tick = () => {
       if (cancelled) return;
-      let t = video.currentTime;
-      if (!frozen && t >= FREEZE_AT) {
-        frozen = true;
-        freezeWall = performance.now();
+      if (hasVFC) vfcId = video.requestVideoFrameCallback(onVideoFrame);
+      const t = hasVFC ? mediaT : video.currentTime;
+      if (!settled && (t >= 8.0 || video.ended)) {
+        /* 推镜结束（2026-12-16 用户「播放完在人物视频里选一帧立正的最后
+           定格」「立即切到立正画面 流畅 不卡顿」）：定格到实测双脚最平、
+           头部最正的 SETTLE_AT 帧。该帧烘焙缩放已把人物放大，按实测高度
+           比反向 scale、translate 把脚底钉回首帧的平台站位。页面状态保持
+           "video"（不走回退路径），背景双层留在 scale 1，::before 动画不
+           会重播。video.ended 兜底：末帧 mediaTime 若略小于 8.0（源片
+           24fps 量化），播放结束也能进入定格。
+           切换必须原子：主视频回 seek 有解码倒带停顿，若先归位缩放再等
+           seek，画面会闪一帧「缩小的推镜末帧」＝卡顿感。预载停靠视频
+           已解码待命时，可见性交换与缩放归位在同一渲染帧提交，单帧硬切。 */
+        settled = true;
+        const resetScales = () => {
+          setScale(layers.figure, 1);
+          setScale(layers.bgInner, 1);
+          setScale(layers.bgOuter, 1);
+          for (const el of [layers.ripple, layers.sparks, layers.stars]) {
+            setScale(el, 1);
+          }
+        };
+        if (settle && settleReady) {
+          settle.classList.add("pl-settle-on");
+          resetScales();
+          video.pause();
+          video.style.visibility = "hidden";
+          return;
+        }
+        /* 兜底：预载未就绪（极端弱网/解码慢）——保持推镜末帧不动，主
+           视频 seek 完成后再套补偿并切换，不露中间状态。 */
         video.pause();
-        enforceFreezeFrame();
-        layers.figure?.classList.add("pl-video-frozen");
-        video.addEventListener("seeking", onFrozenMediaEvent);
-        video.addEventListener("emptied", onFrozenMediaEvent);
-        video.addEventListener("pause", onFrozenMediaEvent);
+        if (Math.abs(video.currentTime - SETTLE_AT) <= 0.05) {
+          resetScales();
+          video.style.scale = String(SETTLE_SCALE);
+          video.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+          return;
+        }
+        const onSeeked = () => {
+          video.removeEventListener("seeked", onSeeked);
+          if (cancelled) return;
+          resetScales();
+          video.style.scale = String(SETTLE_SCALE);
+          video.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+        };
+        video.addEventListener("seeked", onSeeked);
+        video.currentTime = SETTLE_AT;
+        return;
       }
-      if (frozen) {
-        enforceFreezeFrame();
-        t = FREEZE_AT + (performance.now() - freezeWall) / 1000;
-      }
-      let sb: number;
-      let total: number;
-      let elementScale: number;
-      if (!frozen) {
-        /* 阶段一：视频播放，烘焙推镜即人物进度 */
-        sb = pushScale(t);
-        total = sb;
-        elementScale = 1;
-      } else {
-        /* 阶段二：视频定格，虚拟时钟续推；画框放大速率衔接冻结点曲线
-           速率（总进度速率连续），头部锚定不浮 */
-        sb = sbAtFreeze;
-        elementScale = 1 + (SB_SLOPE_AT_FREEZE / sb) * (t - FREEZE_AT);
-        total = sb * elementScale;
-      }
-      setScale(video, elementScale);
-      setScale(layers.bgInner, 0.94 * sb);
-      setScale(layers.bgOuter, frozen ? elementScale : 1);
+      /* sb=烘焙推镜（背景内层/光圈/星光），S=画框过扫描（figure 外层与
+         背景外层）——脚部贴地滑向界面边缘。 */
+      const sb = pushScale(t);
+      const s = 1 + OVERSCAN_K * (sb - 1);
+      setScale(layers.figure, s);
+      /* sb 与人物烘焙推镜完全一致，不能再乘 0.94：较慢的背景会让平台
+         相对脚部向下偏移，视觉上就是人物逐渐陷入地下。 */
+      setScale(layers.bgInner, sb);
+      setScale(layers.bgOuter, s);
       for (const el of [layers.ripple, layers.sparks, layers.stars]) {
-        setScale(el, total);
+        setScale(el, sb);
       }
-      setScale(layers.flow, frozen ? elementScale : 0);
-      if (frozen && t >= 8.0) return; /* 推镜收尾：终值已写，停摆 */
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -245,11 +324,11 @@ export default function BoyIdleVideo({
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      video.removeEventListener("seeking", onFrozenMediaEvent);
-      video.removeEventListener("emptied", onFrozenMediaEvent);
-      video.removeEventListener("pause", onFrozenMediaEvent);
+      if (hasVFC) video.cancelVideoFrameCallback(vfcId);
       video.style.scale = "";
-      layers.figure?.classList.remove("pl-video-frozen");
+      video.style.translate = "";
+      video.style.visibility = "";
+      if (settle) settle.classList.remove("pl-settle-on");
       for (const el of Object.values(layers)) {
         if (el) el.style.scale = "";
       }
@@ -264,7 +343,7 @@ export default function BoyIdleVideo({
         className="planet-char-stand"
         style={{
           backgroundImage: `url(${fallbackSrc})`,
-          visibility: mode === "png" ? "visible" : "hidden",
+          visibility: mode === "video" ? "hidden" : "visible",
         }}
       />
       <video
@@ -275,6 +354,18 @@ export default function BoyIdleVideo({
         preload="auto"
         aria-hidden
         className="planet-char-video"
+        style={{ visibility: mode === "png" ? "hidden" : "visible" }}
+      />
+      {/* 终帧停靠视频：同源第二解码器，提前 seek 到立正帧暂停待命（几何
+          复用 .planet-char-video，定格补偿与显隐见 CSS .planet-char-video-settle） */}
+      <video
+        ref={settleRef}
+        src={src}
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden
+        className="planet-char-video planet-char-video-settle"
       />
     </>
   );

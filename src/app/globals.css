@@ -210,7 +210,7 @@ body {
     --stage-ar: 1.729;
   }
 
-  /* 男生视频模式背景烘焙缩放锚点（横屏）：舞台 47.8% → 盒（110% 高）48% */
+  /* 横屏烘焙推镜不动点：舞台 47.8% → 盒（110% 高）48% */
   .planet-video-bg {
     transform-origin: 50% 48%;
   }
@@ -219,27 +219,22 @@ body {
     bottom: 8%;
     height: 62%;
   }
+
+  /* 横屏 figure 高 62%：过扫描锚点（舞台 27.34% 高）换算 −4.29% */
+  .planet-figure.pl-char-boy {
+    transform-origin: 50% -4.29%;
+  }
 }
 
 /* ===== 进场推镜 =====
-   男生视频场景（2026-12-14 用户「背景的推进速度和人物要一样」+「最后
-   陷进去了 不能陷进去」+「推进卡顿」+「最后表情不对」）：推镜由
-   BoyIdleVideo 里的 rAF 单时钟两阶段驱动——阶段一（0→5s）视频播放表情
-   弧线（闭眼→抬头睁眼→闭眼低头），烘焙推镜 s_b(t) 同时驱动背景
-   （0.94×s_b）与光圈星光（s_b）；阶段二视频定格在冥想姿态（5s 处眼睛
-   完全闭合、头部低垂，头部位于画面 39.1% 高、天然低于能量球区域），
-   虚拟时钟续推，画框以头部为锚点（transform-origin 39.14%）按衔接速率
-   放大——头部保持原位、画框底缘移出视口无切割，背景用「内层烘焙缩放
-   × 外层画框缩放」双层嵌套复合同一复合变换。曲线表 = 源片实测（头部
-   宽度刚性特征与头脚距混合）：1s 1.02 / 2s 1.09 / 3s 1.17 / 4s 1.28 /
-   5s 1.37 / 6s 1.47 / 7s 1.62 / 8s 1.72，不动点≈画面 56% 高 = 舞台
-   46.1%（竖屏）/ 47.8%（横屏）。直接写各层 style.scale 而不走 main 的
-   CSS 变量（自定义属性继承会令整棵子树逐帧重算样式），配合 will-change
-   预提升合成层保证只更新变换不重绘。
-   女生/无人物场景维持 12-13 定版 CSS 动画（人物 0.84→1 头部为轴、背景
-   0.94→1 更慢）。scale 用独立属性（不碰 transform/translate）；默认背景
-   画在 ::before（z-index:-1，inset -5% oversize 防缩小时露边），overflow:
-   clip 防推镜期溢出滚动条 */
+   男生视频由 BoyIdleVideo 的 rAF 单时钟驱动，时钟 = rVFC 已呈现帧的
+   mediaTime（源片 24fps 像素逐帧跳变，所有图层同帧锁步才不抖）：视频
+   0→8s 连续播放不冻结，烘焙推镜 sb 驱动背景内层与脚下光圈/星光，画框
+   过扫描 S=1+K(sb−1) 驱动 figure 外层与背景外层（脚部与平台同步，画框
+   底边低于屏幕底边＝腿部沿地面滑到界面边缘才出画）；8s 结束后定格到
+   视频内立正帧（见 BoyIdleVideo.tsx SETTLE_AT）。直接写元素自身
+   scale，避免继承式 CSS 变量造成整树逐帧样式重算。女生/无人物场景
+   维持原 CSS 动画。 */
 .planet-scene {
   overflow: clip;
 }
@@ -260,14 +255,10 @@ body {
     scale: 1;
   }
 }
-/* 男生视频模式：背景推镜改由 JS 直接驱动专用双层图层（冻结后人物层是
-   「烘焙缩放 × 画框缩放」的复合变换，背景用同样嵌套的两层精确复刻）：
-   外层 .planet-video-bg-outer = 冻结后画框缩放分量（锚点 = 冻结帧头部，
-   舞台 27.3% → 盒（inset -5% 即 110% 高）的 29.4%）；内层
-   .planet-video-bg = 烘焙推镜分量（锚点画面 56% 高 → 舞台 46.1% → 盒的
-   46.43%，横屏覆盖见下方媒体查询）。不再走 main 上的 CSS 变量——
-   自定义属性继承会让整棵子树逐帧重算样式（2026-12-14 用户「推进卡顿」
-   的根源之一），直接写元素自身的 scale 只触发该层合成更新 */
+/* 男生视频模式：外层 = 画框过扫描分量 S（锚点头部＝舞台 27.34% 高，
+   全程跟随），内层 = 烘焙推镜分量 sb（锚点源片不动点＝画面 56% 高）；
+   人物 figure 外层用同一 S、脚下光圈用同一 sb，两层复合后与人物完全
+   同步，脚部不会穿过平台。 */
 .planet-scene.pl-video-on::before {
   display: none;
 }
@@ -297,30 +288,27 @@ body {
     scale: 1;
   }
 }
-/* 男生 figure 一律不做 CSS 推镜：视频模式推镜由视频像素+JS 缩放提供，
-   叠 CSS 会双重推进；起播前 png 兜底保持 scale 1 与视频首帧同位（无缝
-   切换）；视频不可用的回退维持静态（12-13 前的定版行为） */
+/* 男生 figure 不做 CSS 推镜动画：推镜由视频像素 + JS 写 scale 提供，
+   叠 CSS 会双重推进。JS 的画框过扫描分量 S 写在本元素上（BoyIdleVideo
+   rAF），锚点必须与背景外层一致（舞台 27.34% 高 → 手机 figure 高 56%
+   换算 −4.75%，横屏 62% 换算 −4.29% 见下方媒体查询），人物与背景才绕
+   同一点缩放、脚部与平台严格同步。起播前 png 兜底 scale 1 与视频首帧
+   同位（无缝切换）；视频不可用的回退维持静态（12-13 前的定版行为） */
 .planet-figure.pl-char-boy {
   animation: none;
+  transform-origin: 50% -4.75%;
+  will-change: transform;
 }
-/* 脚下光圈/溅射星光/环绕星星跟随推镜（2026-12-14 用户「脚下光圈也随着
-   人物一起推进」）：scale 由 JS 每帧直接写各层 style.scale（与背景/视频
-   同一时钟同一曲线，见文件顶部「进场推镜」说明；不走 CSS 变量，避免
-   继承式整树样式失效），推镜不动点（画面 56% 高）映射到 figure 高
-   28.7%（= −82.5% + 0.56×198.6%）。⚠️ will-change: transform 预提升
-   合成层（环内含 blur/blend，逐帧重绘很贵）。性别页同款
-   .gender-ripple-stars 不受影响（本规则只在 .pl-char-boy.pl-video-run
-   作用域生效） */
+/* 脚下光圈、溅射星光与环绕星星：JS 只写烘焙推镜分量 sb（锚点与源片
+   推镜不动点一致，映射到 figure 高 28.7%）；画框过扫描分量 S 由 figure
+   外层统一提供，复合后与脚部出画轨迹一致。 */
 .pl-char-boy.pl-video-run .gender-fx,
 .pl-char-boy.pl-video-run .planet-spark-dust {
   transform-origin: 50% 28.7%;
   will-change: transform;
 }
-/* 星星层盒坐标不同（top:100% + translate(-50%,-50%) 盒在 figure 底缘），
-   同一不动点换算到它自己的盒坐标：盒 y 跨 [0.928, 1.072] figure 高（高
-   0.3×盒宽=0.1437 figure 高）→ (28.7−92.8)/14.37 ≈ −447%；并抹掉 translate
-   属性改用 left/top 直接定位——translate 属性在 scale 内层会让缩放期
-   产生水平漂移（scale∘translate 无不动点） */
+/* 星星层盒坐标不同，推镜不动点换算为自身盒坐标 -447%；left/top
+   直接定位，避免 translate 与 scale 复合造成水平漂移。 */
 .pl-char-boy.pl-video-run .gender-ripple-stars {
   left: 0;
   top: 92.82%;
@@ -328,63 +316,10 @@ body {
   transform-origin: 50% -447%;
   will-change: transform;
 }
-/* 人物流光（2026-12-14 用户「光效到手部就停止了 请光效继续流动」+「不要
-   大光效 就要原视频那种正常光效」）：视频在 FREEZE_AT=5s 冻结后源片流光
-   定格——叠一层与人物剪影同 mask 的纤细流动光带循环上扫：带高 12%、
-   峰值 alpha ≈0.46、blur 3px + screen 混合，观感贴近源片细流光；仅在
-   冻结后（pl-video-frozen，JS 在冻结时加到 figure）启用，播放期源片
-   自带流光无需叠加；scale 由 JS 直写 = 画框缩放分量（锚点 = 冻结帧
-   头部，figure 局部 -4.82%），与人物同步缩放。DOM 在 page.tsx 的
-   .planet-char-flow，置于视频层之上、星光之下 */
-.pl-char-boy.pl-video-run .planet-char-flow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transform-origin: 50% -4.82%;
-  will-change: transform;
-  -webkit-mask-image: url(/gender/boy.png);
-  mask-image: url(/gender/boy.png);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: auto 97%;
-  mask-size: auto 97%;
-  -webkit-mask-position: 54.8% 111%;
-  mask-position: 54.8% 111%;
-}
-.pl-char-boy.pl-video-run .planet-char-flow::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 12%;
-  opacity: 0;
-  background: linear-gradient(
-    to top,
-    rgb(var(--band-1) / 0) 0%,
-    rgb(var(--band-1) / 0.28) 38%,
-    rgb(var(--band-2) / 0.42) 46%,
-    rgb(var(--band-3) / 0.46) 50%,
-    rgb(var(--band-2) / 0.42) 54%,
-    rgb(var(--band-1) / 0.28) 62%,
-    rgb(var(--band-1) / 0) 100%
-  );
-  filter: blur(3px);
-  mix-blend-mode: screen;
-}
-.pl-char-boy.pl-video-frozen .planet-char-flow::before {
-  opacity: 1;
-  animation: planet-char-flow 4.5s linear infinite;
-}
-@keyframes planet-char-flow {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    /* 行程 = 元素高 100% + 光带自身高 12% ≈ 光带高的 933% */
-    transform: translateY(-933%);
-  }
-}
+/* 人物流光层已移除（2026-12-16 用户「推进过程的最后几秒人物身上的这个光
+   不要有」）：该层 mask 是 boy.png 静态剪影，冻结后源片人物已烘焙放大
+   1.37 倍，mask 区域与放大后的身体错位——光带扫过小剪影区域，落在放大
+   人物的衣服上成一团光斑。视频像素本身干净（无烘焙反光），整层删除即可。 */
 
 /* 能量球→人物的天光雾（2026-12-10 用户「光束的线条去掉，只保留一层
    薄薄的光雾」定版）：挂在舞台层、figure 之前的 DOM 顺序 = 画在人物
@@ -3067,7 +3002,9 @@ body {
    身高 48.4% 画框高——按 .planet-char-stand 的 boy.png 站位（身高 96.2%、
    头 3.7% / 脚 99.9% figure 高）反解：画框高 = 96.2/48.4 = 198.6% figure
    高、top = 99.9% − 91.9%×1.986 = −82.5%。不再锚 100dvh（竖屏 stage=视口
-   时结果一致，横屏随 figure 几何走）；推近时下身从屏幕底边自然出画 */
+   时结果一致，横屏随 figure 几何走）；推近时下身出画轨迹由画框过扫描
+   分量 S 保证：底边先压到屏幕底边之下，腿部沿地面滑到界面边缘才出画、
+   不再半空裁断（见 BoyIdleVideo.tsx OVERSCAN_K） */
 .planet-char-video {
   position: absolute;
   /* ⚠️ 压过 Tailwind preflight 的 img/video { max-width:100% }：它把画框钳在
@@ -3078,37 +3015,29 @@ body {
   height: 198.6%;
   aspect-ratio: 720 / 1280;
   left: 50%;
-  /* 居中用 translate 独立属性而非 transform 属性：冻结后 JS 会写 scale 独立
-     属性做画框放大——transform 属性在 scale 内层会让缩放期产生水平漂移
-     （scale∘translate 无不动点），独立 translate 在最外层则与 figure 同款安全 */
+  /* 居中用 translate 独立属性而非 transform 属性（与 figure 同款安全）：
+     画框缩放已上移到 .planet-figure 外层统一驱动（人物/背景/光圈同锚点
+     复合），本元素不再逐帧写 scale */
   translate: -50% 0;
-  /* 冻结后画框放大锚点 = 冻结帧头部（画面 39.14% 高）：头部保持原位、
-     底缘移出视口（2026-12-14 用户「最后表情不对」「不能陷进去」）。
-     will-change 预提升：冻结后 JS 逐帧写 scale，避免视频层反复重栅格 */
-  transform-origin: 50% 39.14%;
-  will-change: transform;
-  /* 腿部出画软化（2026-12-14 用户「后面开始陷进去了」）：源片推近后身体
-     在下画框边缘被裁，硬切会形成「腿陷进水里」的错觉——底部 7.5% 渐隐
-     到 12% 透明度，腿部与金色水面柔和融合；渐隐区随缩放同步下移出视口，
-     起始位置在首帧鞋底（画面 91.9%）之下，进场阶段鞋部不受影响 */
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 92.5%,
-    rgba(0, 0, 0, 0.4) 96.5%,
-    rgba(0, 0, 0, 0.12) 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 92.5%,
-    rgba(0, 0, 0, 0.4) 96.5%,
-    rgba(0, 0, 0, 0.12) 100%
-  );
   pointer-events: none;
   transition: opacity 0.25s ease;
   filter:
     brightness(1.02) saturate(1.02)
     drop-shadow(0 0 2px rgb(var(--ripple-core) / 0.45))
     drop-shadow(0 0 2px rgba(255, 255, 255, 0.4));
+}
+/* 终帧停靠视频（2026-12-16 用户「回退到立正状态有点卡顿 需要立即切到
+   立正画面」）：同源第二解码器提前 seek 到立正帧暂停待命，推镜结束时与
+   主视频单帧原子切换——主视频回 seek 的解码倒带不占画面。几何复用
+   .planet-char-video（同类名），这里只补定格补偿（scale/translate 与
+   BoyIdleVideo.tsx 的 SETTLE_SCALE/SETTLE_TRANSLATE_Y 手动同步）与显隐。 */
+.planet-char-video-settle {
+  visibility: hidden;
+  translate: -50% 0.5%;
+  scale: 0.9808;
+}
+.planet-char-video-settle.pl-settle-on {
+  visibility: visible;
 }
 /* 隐藏的解码用 <video>：保持在 DOM 里（display:none 会停帧），不可见即可 */
 .planet-char-video-src {
