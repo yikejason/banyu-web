@@ -33,6 +33,9 @@ import { useEffect, useRef, useState } from "react";
 
 /* 首帧看门狗：超时仍没起播就当视频不可用，回退静态原图 */
 const FIRST_FRAME_TIMEOUT = 3000;
+/* 光效变体加载失败时的重试源：金色原片（保证能播，只是光效不换色），
+   避免直接掉到静态 boy.png——静态图自带金色光，蓝漠/赤焰星球上出戏 */
+const GOLD_SRC = "/videos/boy-idle-matte.webm?v=3";
 
 /* 画框过扫描系数（2026-12-16 用户「腿部不要陷进地下 自然推进到界面
    边缘」）：画框首帧与静态站位对齐后，底边正好停在舞台 95% 高处（屏幕
@@ -96,12 +99,22 @@ type Props = {
 export default function BoyIdleVideo({
   fallbackSrc,
   /* v 参数破缓存：素材重编码后同名覆盖，避免浏览器拿旧视频 */
-  src = "/videos/boy-idle-matte.webm?v=3",
+  src = GOLD_SRC,
   onState,
   onLit,
 }: Props) {
   /* loading=起播前静态占位；png=视频不可用回退；video=已验证透明通道的人物视频 */
   const [mode, setMode] = useState<"loading" | "png" | "video">("loading");
+  /* 光效变体加载失败后的重试标记：记录是哪个传入源失败的——切星球
+     （src 变化）后标记自动失效，新变体先自己试一次（纯派生，无 effect） */
+  const [retryFor, setRetryFor] = useState<string | null>(null);
+  /* 实际加载源：变体失败 → 金色原片重试一次 */
+  const effectiveSrc = retryFor === src ? GOLD_SRC : src;
+  /* fallback 标记重试时读当前 src 用（effect 依赖只跟加载源） */
+  const srcRef = useRef(src);
+  useEffect(() => {
+    srcRef.current = src;
+  }, [src]);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   /* 终帧停靠视频（同源第二解码器）：提前 seek 到立正帧暂停待命，推镜
      结束时与主视频原子切换——主视频回 seek 的解码停顿不占画面
@@ -127,11 +140,16 @@ export default function BoyIdleVideo({
     };
     /* 回退静态原图：人物层交还 .planet-char-stand，光效按静态行为立即起。
        released 守卫：React 开发模式 effect 双跑时，第一遍被清理的 play()
-       会以 AbortError reject——那是过期的失败，不能误触发回退 */
+       会以 AbortError reject——那是过期的失败，不能误触发回退。
+       光效变体（蓝漠/赤焰）加载失败时先退回金色原片重试，不掉静态图。 */
     const fallback = () => {
       if (released) return;
       released = true;
       video.pause();
+      if (effectiveSrc !== GOLD_SRC) {
+        setRetryFor(srcRef.current);
+        return;
+      }
       setMode("png");
       onStateRef.current?.("fallback");
       setLit();
@@ -185,7 +203,7 @@ export default function BoyIdleVideo({
       onStateRef.current?.("idle");
       if (playing) onLitRef.current?.(false);
     };
-  }, [src]);
+  }, [effectiveSrc]);
 
   /* 推镜单时钟驱动（图层分工见文件头注释）：视频 0→8s 连续播放不冻结
      （2026-12-16 用户「播放着后面为什么就定格不动了」），所有图层按
@@ -333,7 +351,9 @@ export default function BoyIdleVideo({
         if (el) el.style.scale = "";
       }
     };
-  }, [mode]);
+    /* src 进依赖：切星球（蓝漠/赤焰/澄光换光效变体视频）时旧的定格循环
+       已 return 终止，src 变更必须重开一轮推镜循环，人物才重新进场 */
+  }, [mode, effectiveSrc]);
 
   return (
     <>
@@ -348,7 +368,7 @@ export default function BoyIdleVideo({
       />
       <video
         ref={videoRef}
-        src={src}
+        src={effectiveSrc}
         muted
         playsInline
         preload="auto"
@@ -360,7 +380,7 @@ export default function BoyIdleVideo({
           复用 .planet-char-video，定格补偿与显隐见 CSS .planet-char-video-settle） */}
       <video
         ref={settleRef}
-        src={src}
+        src={effectiveSrc}
         muted
         playsInline
         preload="auto"

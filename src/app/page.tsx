@@ -281,6 +281,16 @@ export default function HomePage() {
                 完全静止（2026-12-08 用户定版） */}
             {character === "boy" ? (
               <BoyIdleVideo
+                /* 人物视频按星球家族出光效变体：金色=原片（橙光是澄光
+                    本命色）；蓝漠/赤焰用换色变体（scripts/
+                    recolor-boy-idle-glow.py 生成的边缘暖金光→家族色） */
+                src={
+                  entryFamily === "blue"
+                    ? "/videos/boy-idle-matte-blue.webm?v=2"
+                    : entryFamily === "red"
+                      ? "/videos/boy-idle-matte-red.webm?v=2"
+                      : "/videos/boy-idle-matte.webm?v=3"
+                }
                 fallbackSrc="/gender/boy.png"
                 onState={setBoyVideoState}
               />
