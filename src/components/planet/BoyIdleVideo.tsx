@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 
 /**
  * 星球页男生站立视频：无背景人物视频（public/videos/boy-idle-matte.webm，
@@ -27,6 +27,16 @@ import { useEffect, useRef, useState } from "react";
  * CSS 变量造成整棵子树逐帧重算样式。
  * onState 驱动 main 的 .pl-video-on 与 figure 的 .pl-video-run；
  * onLit（推近尾声/回退）当前无人消费。
+ * 劫持规避（2026-12-16 用户手机截图：视频被浏览器接管成原生播放器——
+ * 进度条/暂停/全屏与「畅播」角标，电脑上正常）：国产内核/厂商浏览器把
+ * 「可见 <video> 的播放」一律劫持为原生播放器，playsinline 拦不住。
+ * 触屏设备（pointer: coarse）改走「隐藏解码源 + canvas 逐帧绘制」：两个
+ * video 降级为 2px 透明解码源（.planet-char-video-src，display:none 会
+ * 停帧所以用 opacity），呈现层换成 canvas（吃 .planet-char-video 画框
+ * 几何，drawImage 保留 alpha）——canvas 不在劫持范围。判定放 useState
+ * 初始化器：组件只在客户端挂载（SSR 不输出本组件 HTML），首帧即最终
+ * 形态上屏，不存在「先可见再隐藏」的劫持窗口；桌面保持已验证的直渲染
+ * 路径不动。
  * 兜底：Safari/iOS、部分安卓浏览器不支持 VP9 alpha、视频加载失败、
  * 自动播放被拦、3s 内没起播 → 隐藏视频并回退静态 boy.png。
  */
@@ -36,6 +46,16 @@ const FIRST_FRAME_TIMEOUT = 3000;
 /* 光效变体加载失败时的重试源：金色原片（保证能播，只是光效不换色），
    避免直接掉到静态 boy.png——静态图自带金色光，蓝漠/赤焰星球上出戏 */
 const GOLD_SRC = "/videos/boy-idle-matte.webm?v=3";
+
+/* 视频「原生播放器接管」抑制属性兜底（2026-12-16 手机截图问题）：个别
+   内核对隐藏视频仍弹接管条，X5/QQ、UC 等国产内核认这些私有属性——
+   桌面浏览器按未知属性透传，无任何副作用 */
+const TAKEOVER_ATTRS = {
+  "webkit-playsinline": "",
+  "x5-playsinline": "true",
+  "x5-video-player-type": "h5-page",
+  "x-webkit-airplay": "deny",
+} as unknown as HTMLAttributes<HTMLVideoElement>;
 
 /* 画框过扫描系数（2026-12-16 用户「腿部不要陷进地下 自然推进到界面
    边缘」）：画框首帧与静态站位对齐后，底边正好停在舞台 95% 高处（屏幕
@@ -128,6 +148,39 @@ export default function BoyIdleVideo({
     onLitRef.current = onLit;
   });
 
+  /* 移动端浏览器「原生播放器接管」规避（2026-12-16 用户手机截图：人物
+     视频被浏览器接管成原生播放器——进度条/暂停/全屏与「畅播」角标，
+     电脑上正常）：国产内核/厂商浏览器把「可见 <video> 的播放」一律劫持
+     为原生播放器，playsinline 等属性拦不住。触屏设备（pointer: coarse）
+     改走业界通用的「隐藏解码源 + canvas 逐帧绘制」：两个 video 降级为
+     2px 透明解码源（.planet-char-video-src；display:none 会停帧所以用
+     opacity），呈现层换成 canvas（吃 .planet-char-video 画框几何，
+     drawImage 保留 alpha 通道）——canvas 不在视频劫持范围内。桌面保持
+     已验证的直渲染路径不动。判定放 useState 初始化器：本组件只在
+     companionId 就绪后客户端挂载（page.tsx character 为 null 时不渲染），
+     SSR 从不输出本组件 HTML，无水合不一致问题——canvasMode 首次渲染即
+     最终值，视频以隐藏解码源形态上屏，不存在「先可见再隐藏」的劫持窗口 */
+  const [canvasMode] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches,
+  );
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  /* 把视频当前已解码帧画到呈现 canvas（仅 canvas 模式；桌面直渲染不
+     经过这里）。源片 720x1280 与 canvas 位图 1:1，无重采样 */
+  const drawFrame = useCallback(
+    (video: HTMLVideoElement) => {
+      const canvas = canvasRef.current;
+      if (!canvasMode || !canvas) return;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    },
+    [canvasMode],
+  );
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -177,6 +230,9 @@ export default function BoyIdleVideo({
         return;
       }
       playing = true;
+      /* canvas 模式首帧同步绘制：mode 翻 "video" 后静态图隐藏，若 canvas
+         还没像素会露一帧背景（桌面直渲染无此间隙） */
+      drawFrame(video);
       setMode("video");
       onStateRef.current?.("video");
     };
@@ -203,7 +259,7 @@ export default function BoyIdleVideo({
       onStateRef.current?.("idle");
       if (playing) onLitRef.current?.(false);
     };
-  }, [effectiveSrc]);
+  }, [effectiveSrc, drawFrame]);
 
   /* 推镜单时钟驱动（图层分工见文件头注释）：视频 0→8s 连续播放不冻结
      （2026-12-16 用户「播放着后面为什么就定格不动了」），所有图层按
@@ -214,6 +270,9 @@ export default function BoyIdleVideo({
     const video = videoRef.current;
     const scene = video?.closest(".planet-scene") as HTMLElement | null;
     if (!video || !scene) return;
+    /* canvas 模式的呈现层（canvasMode 首帧即终值，effect 启动时已挂载；
+       effect 启动即捕获，清理函数不重读 ref） */
+    const canvas = canvasRef.current;
 
     const layers = {
       bgOuter: scene.querySelector<HTMLElement>(".planet-video-bg-outer"),
@@ -275,6 +334,9 @@ export default function BoyIdleVideo({
     const tick = () => {
       if (cancelled) return;
       if (hasVFC) vfcId = video.requestVideoFrameCallback(onVideoFrame);
+      /* canvas 模式逐帧呈现：画当前已解码帧（源片 24fps，重复 blit 同一
+         帧与像素零相对错动，GPU blit 开销可忽略） */
+      drawFrame(video);
       const t = hasVFC ? mediaT : video.currentTime;
       if (!settled && (t >= 8.0 || video.ended)) {
         /* 推镜结束（2026-12-16 用户「播放完在人物视频里选一帧立正的最后
@@ -297,7 +359,17 @@ export default function BoyIdleVideo({
           }
         };
         if (settle && settleReady) {
-          settle.classList.add("pl-settle-on");
+          if (canvasMode) {
+            /* canvas 模式：可见层是 canvas，原子切换 = 同一次 tick 内画
+               停靠帧 + 定格补偿写 canvas（单帧硬切，不露中间状态） */
+            drawFrame(settle);
+            if (canvas) {
+              canvas.style.scale = String(SETTLE_SCALE);
+              canvas.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+            }
+          } else {
+            settle.classList.add("pl-settle-on");
+          }
           resetScales();
           video.pause();
           video.style.visibility = "hidden";
@@ -306,18 +378,29 @@ export default function BoyIdleVideo({
         /* 兜底：预载未就绪（极端弱网/解码慢）——保持推镜末帧不动，主
            视频 seek 完成后再套补偿并切换，不露中间状态。 */
         video.pause();
-        if (Math.abs(video.currentTime - SETTLE_AT) <= 0.05) {
-          resetScales();
+        /* canvas 模式的定格补偿写呈现 canvas 而非隐藏解码源 */
+        const applySettle = () => {
+          if (canvasMode) {
+            drawFrame(video);
+            if (canvas) {
+              canvas.style.scale = String(SETTLE_SCALE);
+              canvas.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+            }
+            return;
+          }
           video.style.scale = String(SETTLE_SCALE);
           video.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+        };
+        if (Math.abs(video.currentTime - SETTLE_AT) <= 0.05) {
+          resetScales();
+          applySettle();
           return;
         }
         const onSeeked = () => {
           video.removeEventListener("seeked", onSeeked);
           if (cancelled) return;
           resetScales();
-          video.style.scale = String(SETTLE_SCALE);
-          video.style.translate = `-50% ${SETTLE_TRANSLATE_Y}%`;
+          applySettle();
         };
         video.addEventListener("seeked", onSeeked);
         video.currentTime = SETTLE_AT;
@@ -346,14 +429,19 @@ export default function BoyIdleVideo({
       video.style.scale = "";
       video.style.translate = "";
       video.style.visibility = "";
+      if (canvas) {
+        canvas.style.scale = "";
+        canvas.style.translate = "";
+      }
       if (settle) settle.classList.remove("pl-settle-on");
       for (const el of Object.values(layers)) {
         if (el) el.style.scale = "";
       }
     };
     /* src 进依赖：切星球（蓝漠/赤焰/澄光换光效变体视频）时旧的定格循环
-       已 return 终止，src 变更必须重开一轮推镜循环，人物才重新进场 */
-  }, [mode, effectiveSrc]);
+       已 return 终止，src 变更必须重开一轮推镜循环，人物才重新进场；
+       canvasMode/drawFrame 挂载后恒定，不会触发重跑 */
+  }, [mode, effectiveSrc, drawFrame, canvasMode]);
 
   return (
     <>
@@ -371,22 +459,44 @@ export default function BoyIdleVideo({
         src={effectiveSrc}
         muted
         playsInline
+        disablePictureInPicture
         preload="auto"
         aria-hidden
-        className="planet-char-video"
+        className={canvasMode ? "planet-char-video-src" : "planet-char-video"}
         style={{ visibility: mode === "png" ? "hidden" : "visible" }}
+        {...TAKEOVER_ATTRS}
       />
       {/* 终帧停靠视频：同源第二解码器，提前 seek 到立正帧暂停待命（几何
-          复用 .planet-char-video，定格补偿与显隐见 CSS .planet-char-video-settle） */}
+          复用 .planet-char-video，定格补偿与显隐见 CSS .planet-char-video-settle；
+          canvas 模式下几何由 canvas 承担，本元素只做解码源） */}
       <video
         ref={settleRef}
         src={effectiveSrc}
         muted
         playsInline
+        disablePictureInPicture
         preload="auto"
         aria-hidden
-        className="planet-char-video planet-char-video-settle"
+        className={
+          canvasMode
+            ? "planet-char-video-src"
+            : "planet-char-video planet-char-video-settle"
+        }
+        {...TAKEOVER_ATTRS}
       />
+      {/* 呈现 canvas（仅触屏设备挂载）：吃 .planet-char-video 的画框几何
+          与滤镜，逐帧 drawImage 解码源——规避浏览器原生播放器接管（见
+          canvasModeRef 注释）；桌面不挂载，直渲染 <video> */}
+      {canvasMode && (
+        <canvas
+          ref={canvasRef}
+          width={720}
+          height={1280}
+          aria-hidden
+          className="planet-char-video"
+          style={{ visibility: mode === "png" ? "hidden" : "visible" }}
+        />
+      )}
     </>
   );
 }
