@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """
+旧版 RVM 重抠管线。发布蓝漠、赤焰人物视频请用 node scripts/recolor-boy-idle-glow.mjs。
 星球页男生人物视频的「体外光效换色」变体管线：
   - 复用 matting-boy-idle-video.py 的 RVM 抠像（同权重/同参数，输出逐帧
     与现有 boy-idle-matte.webm 逐像素一致——金色星球继续用原片不重编）

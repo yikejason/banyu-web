@@ -12,7 +12,7 @@ import { listEmotions } from "@/lib/emotion/repository";
 import { mapEmotion } from "@/lib/emotion/mapEmotion";
 import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
 import type { EmotionRecord } from "@/lib/emotion/types";
-import { companionById, getMoodCompanion, type MoodCompanionId } from "@/lib/mood/companion";
+import { companionById, getMoodCompanion } from "@/lib/mood/companion";
 import { dollIdByFamily, getDollFamily, type DollFamily } from "@/lib/doll/dolls";
 import {
   getMoodChargePreviewMs,
@@ -114,25 +114,17 @@ export default function HomePage() {
   const { returnToCover } = useCoverGate();
   const [current, setCurrent] = useState<EmotionRecord | null>(null);
   const [history, setHistory] = useState<EmotionRecord[]>([]);
-  const [companionId, setCompanionId] = useState<MoodCompanionId | null>(null);
-  const [family, setFamily] = useState<DollFamily | null>(null);
+  // CoverGate 在完成选择后才挂载此页，首帧就使用选定的人物与星球。
+  const [companionId] = useState(getMoodCompanion);
+  const [family] = useState(getDollFamily);
   // 标题能量球蓄能进度（0~1）：自本轮选定起 24h 线性填满，30s 刷新推动填充。
   // 初始值直接计算（而非等 effect），避免进入星球页瞬间闪一下空心球
   const [charge, setCharge] = useState(() => getMoodChargeProgress());
-  // 男生人物视频状态（由 BoyIdleVideo 回调驱动）："video"=起播 → main 挂
-  // .pl-video-on（背景推镜切 JS 变量驱动）+ figure 挂 .pl-video-run（光圈/
-  // 星光随 --fx-scale 跟随、figure 不做 CSS 推镜）；"fallback"=视频不可用，
-  // 维持静态定版行为。推镜时钟/曲线统一在 BoyIdleVideo 的 rAF 里（见
-  // globals.css 顶部「进场推镜」说明）
+  // 视频就绪后再启动舞台运镜，避免首帧和占位图错开。
   const [boyVideoState, setBoyVideoState] = useState<BoyVideoState>("idle");
 
   useEffect(() => {
-    setCompanionId(getMoodCompanion());
-    // 所选星球的三色系（澄光=金 / 蓝漠=蓝 / 赤焰=红）：脚下光环与身上
-    // 能量轮廓（填充/光带/描边）都跟随它（2026-12-08 用户需求）
-    setFamily(getDollFamily());
     const tickCharge = () => setCharge(getMoodChargeProgress());
-    tickCharge();
     // 预览周期（60s 循环）时每秒刷新保证帧图跟手；正常节奏 30s 一次足够
     const chargeTickMs = getMoodChargePreviewMs() !== null ? 1_000 : 30_000;
     const chargeTimer = window.setInterval(tickCharge, chargeTickMs);
@@ -155,30 +147,12 @@ export default function HomePage() {
   const entryName = ENTRY_NAME[entryFamily];
   const character: "boy" | "girl" | null =
     companionId === "tender" ? "girl" : companionId ? "boy" : null;
-  // 站立原图（2026-12-08 用户「回退到这个时候」定版；视频重抠的
-  // boy-stand2~7 均被否——透视缩脚/质感差，别再主动换）
-  // 2026-12-14 男生 = 抠像人物视频（首帧对齐静态站位，推镜烘在视频里，
-  // 见 BoyIdleVideo.tsx 与 globals.css .planet-char-video）；girl.png
-  // 提亮版（2026-12-13 scripts/brighten-girl.mjs）
-  const standBg = `url(${character === "boy" ? "/gender/boy.png" : "/gender/girl.png"})`;
+  const standBg = character === "boy" ? "url(/videos/boy-stand.png)" : "url(/gender/girl.png)";
+  const staticCharacter = character === "girl" || boyVideoState === "fallback";
+  const ready = staticCharacter || boyVideoState === "video";
 
   return (
-    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} ${
-      boyVideoState === "video" ? "pl-video-on" : ""
-    } relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
-      {/* 视频模式专用背景层（双层嵌套）：JS 逐帧写 scale 的推镜载体——
-          外层 = 画框过扫描分量 S（锚点头部，全程跟随，把画框底边压到
-          屏幕之下让腿部滑到界面边缘才出画），内层 = 与人物完全相同的
-          烘焙推镜分量 sb（锚点画面 56% 高），复合后与人物脚部同步（见
-          globals.css .planet-video-bg-outer / .planet-video-bg 与
-          BoyIdleVideo.tsx OVERSCAN_K）；
-          非视频模式 display:none 走 ::before 的 CSS 动画 */}
-      {boyVideoState === "video" && (
-        <span aria-hidden className="planet-video-bg-outer">
-          <span aria-hidden className="planet-video-bg" />
-        </span>
-      )}
-      <Starfield />
+    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
       {/* 进入/切换星球：厚重人声欢迎语（欢迎进入——XX心境，见 welcomeVoice.ts） */}
       <PlanetWelcomeVoice family={entryFamily} />
       {/* 返回封面首页重新走选择流程（查看 24h 心境冷却状态或满 24h 更换心境） */}
@@ -203,7 +177,8 @@ export default function HomePage() {
           （几何换算见 globals.css .planet-stage），人物按参考图比例踩在场景
           平台上（脚 ≈92%、身高 ≈62% 舞台高），脚下涟漪/轮廓光/填充光/
           溅射星光随集群一起按舞台百分比缩放；z-5：背景与星星之上、内容 UI 之下 ===== */}
-      <div className="planet-stage">
+      <div className={`planet-stage ${character === "boy" ? "pl-boy-stage" : ""} ${ready ? "pl-ready" : ""}`}>
+        <Starfield />
         {/* 天光雾（2026-12-10 用户「光束线条去掉，只留一层薄薄的光雾」）：
             从能量球出发、在人物「背后」淡淡一层贯穿到脚底能量环——DOM 在
             figure 之前 = 画在人物身后不盖脸；顶部起点对准标题下能量球球心
@@ -232,9 +207,10 @@ export default function HomePage() {
         {character && (
           <span
             aria-hidden
+            key={`${character}-${entryFamily}`}
             className={`planet-figure pointer-events-none absolute left-1/2 z-10 block -translate-x-1/2 mood-${entryFamily} ${
               character === "boy" ? "pl-char-boy" : "pl-char-girl"
-            } ${boyVideoState === "video" ? "pl-video-run" : ""}`}
+            }`}
           >
             {/* 脚下涟漪（2026-12-07 用户「光环应该在脚下面」）：垫在人物图层之下，
                 环弧不扫过鞋面；feet-glow 接触阴影已按 2026-12-14 用户
@@ -252,46 +228,18 @@ export default function HomePage() {
                 <i />
               </span>
             </span>
-            {/* 静态人物剪影光效（轮廓光/淡黄填充/流动光带，2026-12-08 定版）：
-                只保留给女生静态层。男生 2026-12-14 用户「背景那个静态人物图片
-                现在还有阴影 不需要 去掉他」——视频人物与静态剪影同位后，这层
-                金色剪影就是人物身后的多余残影，整体移除（CSS 类留给女生） */}
-            {character === "girl" && (
-              <>
-                {/* 站立原图轮廓光层：原图剪影 + 同色描边闪烁（wrapper/inner 双层） */}
-                <span aria-hidden className="planet-char-stand-rim">
-                  <span
-                    aria-hidden
-                    className="planet-char-stand-rim-in"
-                    style={{
-                      backgroundImage: standBg,
-                    }}
-                  />
-                </span>
-                {/* 淡黄填充光 + 流动光带：以站立剪影为 mask（见 globals.css），
-                    clip-path 自底部向上擦除 + 亮色光带沿轮廓上扫；人物完全静止 */}
-                <span aria-hidden className="planet-char-rise" />
-                <span aria-hidden className="planet-char-rise-edge" />
-              </>
+            {staticCharacter && (
+              <span aria-hidden className="planet-char-stand-rim">
+                <span
+                  className="planet-char-stand-rim-in"
+                  style={{ backgroundImage: standBg }}
+                />
+              </span>
             )}
-            {/* 站立层：男生=无背景人物视频（源 1.mp4 RVM 抠像；首帧与静态
-                站位逐像素对齐，推镜由 rAF 单时钟驱动背景/光圈/画框同步，
-                见 BoyIdleVideo.tsx 与 globals.css 顶部「进场推镜」说明）；
-                视频不可用回退静态原图（维持静态定版行为）；女生=站立原图
-                完全静止（2026-12-08 用户定版） */}
             {character === "boy" ? (
               <BoyIdleVideo
-                /* 人物视频按星球家族出光效变体：金色=原片（橙光是澄光
-                    本命色）；蓝漠/赤焰用换色变体（scripts/
-                    recolor-boy-idle-glow.py 生成的边缘暖金光→家族色） */
-                src={
-                  entryFamily === "blue"
-                    ? "/videos/boy-idle-matte-blue.webm?v=2"
-                    : entryFamily === "red"
-                      ? "/videos/boy-idle-matte-red.webm?v=2"
-                      : "/videos/boy-idle-matte.webm?v=3"
-                }
-                fallbackSrc="/gender/boy.png"
+                src={`/videos/boy-idle-matte-${entryFamily}.webm?v=7`}
+                fallbackSrc="/videos/boy-stand.png"
                 onState={setBoyVideoState}
               />
             ) : (
@@ -303,8 +251,22 @@ export default function HomePage() {
                 }}
               />
             )}
-            {/* 人物流光层已移除（2026-12-16 用户「推进过程的最后几秒人物
-                身上的这个光不要有」），原因见 globals.css 流光段注释 */}
+            {staticCharacter && <span aria-hidden className="planet-char-rise" />}
+            {ready && (
+              <span aria-hidden className="planet-rim-stars">
+                {RIM_STARS.map(([left, top], i) => (
+                  <i
+                    key={i}
+                    style={{
+                      left: `${left}%`,
+                      top: `${top}%`,
+                      animationDelay: `-${i * 0.73}s`,
+                      animationDuration: `${2.4 + (i % 4) * 0.4}s`,
+                    }}
+                  />
+                ))}
+              </span>
+            )}
             {/* 光环溅射星光：金点从环内生成上浮渐隐、循环（参考 1初版.mp4） */}
             <span aria-hidden className="planet-spark-dust">
               {SPARK_DUSTS.map((s, i) => (
@@ -355,3 +317,10 @@ export default function HomePage() {
     </main>
   );
 }
+
+// 相对人物框定位，让微光停留在发梢、肩线、指尖和裤脚附近。
+const RIM_STARS = [
+  [46, 5], [63, 10], [31, 21], [78, 24], [25, 35], [85, 41],
+  [29, 51], [76, 55], [37, 62], [69, 68], [51, 75], [39, 81],
+  [65, 87], [34, 95], [69, 97],
+];
