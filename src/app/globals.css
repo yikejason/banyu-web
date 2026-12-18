@@ -220,7 +220,10 @@ body {
   --planet-push-duration: 8s;
   overflow: clip;
 }
-.planet-stage::before {
+.planet-backdrop {
+  z-index: 3;
+}
+.planet-backdrop::before {
   content: "";
   position: absolute;
   inset: -5%;
@@ -228,25 +231,19 @@ body {
   background: var(--planet-bg) center / cover no-repeat;
 }
 
-/* 同一个合成层包含背景、人物和脚下光圈。前 8 秒推近，最后 1.6 秒
-   平顺回到原站位。缩放独立于视频帧率，首尾位置完全相同。 */
+/* 推近结束后，由同一次 React 更新撤销缩放并显示全身站姿。 */
 .pl-boy-stage.pl-ready {
   transform-origin: 50% 40%;
-  animation: planet-camera calc(var(--planet-push-duration) * 1.2) both;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: planet-camera var(--planet-push-duration) linear both;
 }
 @keyframes planet-camera {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-    animation-timing-function: cubic-bezier(.19, 0, .81, 1);
-  }
-  83.333333% {
-    transform: translate(-50%, -50%) scale(2.1);
-    animation-timing-function: cubic-bezier(.42, 0, .35, 1);
-  }
-  100% { transform: translate(-50%, -50%) scale(1); }
+  from { transform: translate3d(-50%, -50%, 0) scale(1); }
+  to { transform: translate3d(-50%, -50%, 0) scale(2.1); }
 }
 
-.planet-stage:not(.pl-boy-stage)::before {
+.planet-backdrop:not(.pl-boy-stage)::before {
   transform-origin: 50% 62%;
   animation: planet-bg-push var(--planet-push-duration) linear both;
 }
@@ -262,18 +259,30 @@ body {
   from { scale: 0.84; }
   to { scale: 1; }
 }
-/* 能量球→人物的天光雾（2026-12-10 用户「光束的线条去掉，只保留一层
-   薄薄的光雾」定版）：挂在舞台层、figure 之前的 DOM 顺序 = 画在人物
-   「背后」不盖脸；从球心（top 17%，球本体在内容层 z-10 盖住接缝）淡淡
-   一层软光雾贯穿到脚底能量环（bottom 7%）——无光锥折角、无细光线，
-   横向 mask 两端渐隐只剩中间一窄条薄雾；颜色走 mood-* 三色系变量
-   （「白亮分层/球口白泛/空心去锥/SVG 折角/七束细光」各轮均按用户要求
-   整体撤销）
-   ⚠️ stage 内元素百分比都以舞台（=背景 cover 矩形）为基准 */
+/* 标题底边就是星球下缘。背景、光束、人物、标题按 3/4/5/10 分层。
+   ⚠️ 星球（.orb3d）嵌在 .planet-orb-anchor 里，必须用后代选择器给 z-index：
+   2026-12-18 曾写成 `> .orb3d` 直接子级选择器匹配不到，星球 z-auto 被
+   z-3 背景层盖住「消失」（用户：头上的星球和光效被去掉了）。 */
+.planet-content > div,
+.planet-entry-title > .planet-entry-name,
+.planet-entry-title .orb3d {
+  z-index: 10;
+}
+.planet-orb-anchor {
+  position: relative;
+  display: inline-flex;
+}
 .planet-orb-beam {
   position: absolute;
-  top: 17%;
-  bottom: 7%;
+  z-index: 4;
+  top: 78%;
+  /* ⚠️ 别用 cqh：Chrome 152 对 .planet-scene（container-type: size）内
+     的 cqh/cqmin 解析为 0（cqw 正常、容器外也正常），76cqh 会把整条
+     天光雾压成 0 高彻底隐形（2026-12-18 光效消失的根因）。
+     场景高 = 100dvh - 4rem，76dvh 与原 76cqh 意图一致（尾段 88% 处
+     渐隐到 0，略超出场景底边无感）。 */
+  height: 76dvh;
+  overflow: hidden;
   left: 50%;
   width: clamp(160px, 30vw, 380px);
   transform: translateX(-50%);
@@ -363,7 +372,7 @@ body {
 }
 @keyframes planet-beam-fall {
   0% {
-    transform: translate3d(0, -14px, 0);
+    transform: translate3d(0, 0, 0);
     opacity: 0;
   }
   14% {
@@ -2803,6 +2812,7 @@ body {
   mask-size: 100% 220%;
   mask-repeat: no-repeat;
   animation: planet-rim-rise var(--planet-push-duration) linear both;
+  will-change: mask-position;
 }
 @keyframes planet-rim-rise {
   from { mask-position: 0 0; }
@@ -2818,6 +2828,7 @@ body {
   background: linear-gradient(transparent 46%, rgb(var(--star-c) / 0.045) 54%)
     0 0 / 100% 220% no-repeat;
   animation: planet-fill-rise var(--planet-push-duration) linear both;
+  will-change: background-position;
 }
 @keyframes planet-fill-rise {
   from { background-position: 0 0; }
@@ -2991,6 +3002,7 @@ body {
 }
 
 .planet-entry-title {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

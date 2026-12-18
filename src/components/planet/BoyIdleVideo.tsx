@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 
-/* 视频保留原片的人物动作、表情和上升的轮廓光。整座舞台的推近与回落交给同一段 CSS 动画。 */
+/* 视频只播放推近段。站姿图提前加载，待舞台回到原位时显示。 */
 /* 首帧看门狗：超时仍没起播就当视频不可用，回退静态原图 */
 const FIRST_FRAME_TIMEOUT = 3000;
 
@@ -20,12 +20,16 @@ export type BoyVideoState = "idle" | "video" | "fallback";
 
 type Props = {
   fallbackSrc: string;
+  restSrc: string;
+  atRest: boolean;
   src: string;
   onState?: (state: BoyVideoState) => void;
 };
 
 export default function BoyIdleVideo({
   fallbackSrc,
+  restSrc,
+  atRest,
   /* v 参数破缓存：素材重编码后同名覆盖，避免浏览器拿旧视频 */
   src,
   onState,
@@ -129,11 +133,16 @@ export default function BoyIdleVideo({
     };
   }, [src, drawFrame]);
 
-  // 触屏设备只在解码出新帧时重绘。结束时留住全亮站姿，不再跳转视频时间。
+  // 触屏设备只在解码出新帧时重绘。
   useEffect(() => {
-    if (mode !== "video" || !canvasMode) return;
+    if (mode !== "video") return;
     const video = videoRef.current;
     if (!video) return;
+    if (atRest) {
+      video.pause();
+      return;
+    }
+    if (!canvasMode) return;
     const useVideoFrames = typeof video.requestVideoFrameCallback === "function";
     let handle = 0;
     const paint = () => {
@@ -150,16 +159,23 @@ export default function BoyIdleVideo({
       if (useVideoFrames) video.cancelVideoFrameCallback(handle);
       else cancelAnimationFrame(handle);
     };
-  }, [mode, canvasMode, drawFrame]);
+  }, [mode, canvasMode, drawFrame, atRest]);
 
   return (
     <>
-      {/* 静态原图层：视频没起来时兜底（与女生 .planet-char-stand 同类） */}
       <span
         aria-hidden
         className="planet-char-stand"
         style={{
-          backgroundImage: `url(${mode === "png" ? fallbackSrc : "/videos/boy-entry.png"})`,
+          backgroundImage: `url(${restSrc})`,
+          visibility: atRest && mode === "video" ? "visible" : "hidden",
+        }}
+      />
+      <span
+        aria-hidden
+        className="planet-char-stand"
+        style={{
+          backgroundImage: `url(${mode === "png" ? fallbackSrc : "/videos/boy-entry.png?v=10"})`,
           visibility: mode === "video" ? "hidden" : "visible",
         }}
       />
@@ -172,7 +188,7 @@ export default function BoyIdleVideo({
         preload="auto"
         aria-hidden
         className={canvasMode ? "planet-char-video-src" : "planet-char-video"}
-        style={{ opacity: mode === "video" && !canvasMode ? 1 : 0 }}
+        style={{ opacity: mode === "video" && !canvasMode && !atRest ? 1 : 0 }}
         {...TAKEOVER_ATTRS}
       />
       {canvasMode && (
@@ -182,7 +198,7 @@ export default function BoyIdleVideo({
           height={1400}
           aria-hidden
           className="planet-char-video"
-          style={{ visibility: mode === "video" ? "visible" : "hidden" }}
+          style={{ visibility: mode === "video" && !atRest ? "visible" : "hidden" }}
         />
       )}
     </>

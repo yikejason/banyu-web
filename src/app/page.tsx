@@ -122,6 +122,7 @@ export default function HomePage() {
   const [charge, setCharge] = useState(() => getMoodChargeProgress());
   // 视频就绪后再启动舞台运镜，避免首帧和占位图错开。
   const [boyVideoState, setBoyVideoState] = useState<BoyVideoState>("idle");
+  const [restingFamily, setRestingFamily] = useState<DollFamily | null>(null);
 
   useEffect(() => {
     const tickCharge = () => setCharge(getMoodChargeProgress());
@@ -150,6 +151,9 @@ export default function HomePage() {
   const standBg = character === "boy" ? "url(/videos/boy-stand.png)" : "url(/gender/girl.png)";
   const staticCharacter = character === "girl" || boyVideoState === "fallback";
   const ready = staticCharacter || boyVideoState === "video";
+  const atRest = character === "boy" && restingFamily === entryFamily;
+
+  const stageClass = `planet-stage ${character === "boy" ? "pl-boy-stage" : ""} ${ready && !atRest ? "pl-ready" : ""}`;
 
   return (
     <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
@@ -173,37 +177,22 @@ export default function HomePage() {
         </svg>
         <span>返回首页</span>
       </button>
-      {/* ===== 背景融合舞台（2026-12-10 参考效果图.jpg）：全屏 cover 同几何层
-          （几何换算见 globals.css .planet-stage），人物按参考图比例踩在场景
-          平台上（脚 ≈92%、身高 ≈62% 舞台高），脚下涟漪/轮廓光/填充光/
-          溅射星光随集群一起按舞台百分比缩放；z-5：背景与星星之上、内容 UI 之下 ===== */}
-      <div className={`planet-stage ${character === "boy" ? "pl-boy-stage" : ""} ${ready ? "pl-ready" : ""}`}>
+      <div className={`${stageClass} planet-backdrop`}>
         <Starfield />
-        {/* 天光雾（2026-12-10 用户「光束线条去掉，只留一层薄薄的光雾」）：
-            从能量球出发、在人物「背后」淡淡一层贯穿到脚底能量环——DOM 在
-            figure 之前 = 画在人物身后不盖脸；顶部起点对准标题下能量球球心
-            （球本体在内容层 z-10 盖住接缝）。颜色走 mood-* 三色系 */}
-        <span className={`planet-orb-beam mood-${entryFamily}`} aria-hidden>
-          {/* 光雾里的星星粒子：沿薄雾流落闪烁（样式见 .planet-beam-dot） */}
-          {BEAM_DUSTS.map((s, i) => (
-            <span
-              key={i}
-              className="planet-beam-dot"
-              style={
-                {
-                  left: `${s.left}%`,
-                  top: `${s.top}%`,
-                  width: s.size,
-                  height: s.size,
-                  "--dx": s.dx,
-                  "--dy": s.dy,
-                  animationDelay: s.delay,
-                  animationDuration: s.dur,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </span>
+      </div>
+      <div
+        className={stageClass}
+        onAnimationStart={(event) => {
+          if (event.target === event.currentTarget && event.animationName === "planet-camera") {
+            setRestingFamily(null);
+          }
+        }}
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget && event.animationName === "planet-camera") {
+            setRestingFamily(entryFamily);
+          }
+        }}
+      >
         {character && (
           <span
             aria-hidden
@@ -238,7 +227,9 @@ export default function HomePage() {
             )}
             {character === "boy" ? (
               <BoyIdleVideo
-                src={`/videos/boy-idle-matte-${entryFamily}.webm?v=7`}
+                src={`/videos/boy-idle-matte-${entryFamily}.webm?v=10`}
+                restSrc={`/videos/boy-rest-${entryFamily}.webp?v=10`}
+                atRest={atRest}
                 fallbackSrc="/videos/boy-stand.png"
                 onState={setBoyVideoState}
               />
@@ -293,12 +284,35 @@ export default function HomePage() {
           </span>
         )}
       </div>
-      <div className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-5 pb-28 pt-6 md:pb-10">
+      <div className="planet-content relative mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-5 pb-28 pt-6 md:pb-10">
         <header className="planet-entry-head text-center">
           <h1 className={`planet-entry-title mood-${entryFamily}`}>
             <span className="planet-entry-name">{entryName}</span>
             {/* 标题正下方：对应心境能量球（24h 动态蓄能，随时间慢慢填满） */}
-            <MoodOrb id={dollIdByFamily(entryFamily)} className="h-16 w-16 md:h-20 md:w-20" charge={charge} />
+            <span className="planet-orb-anchor">
+              <MoodOrb id={dollIdByFamily(entryFamily)} className="h-16 w-16 md:h-20 md:w-20" charge={charge} />
+              <span className={`planet-orb-beam mood-${entryFamily}`} aria-hidden>
+              {/* 光雾里的星星粒子：沿薄雾流落闪烁（样式见 .planet-beam-dot） */}
+              {BEAM_DUSTS.map((s, i) => (
+                <span
+                  key={i}
+                  className="planet-beam-dot"
+                  style={
+                    {
+                      left: `${s.left}%`,
+                      top: `${s.top}%`,
+                      width: s.size,
+                      height: s.size,
+                      "--dx": s.dx,
+                      "--dy": s.dy,
+                      animationDelay: s.delay,
+                      animationDuration: s.dur,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+              </span>
+            </span>
           </h1>
         </header>
         <PlanetView
