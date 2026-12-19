@@ -129,135 +129,67 @@ body {
   color: var(--md-sys-color-on-surface);
 }
 
-/* 星球页专属背景（2026-12-07）：山川夜景图替换纯色渐变；
-   2026-12-10 换最新三色系场景图（用户提供的悬浮平台图：蓝漠=冰台 /
-   澄光=金山 / 赤焰=熔岩台，渐进 JPEG）；2026-12-10 手机/桌面分图
-   （用户需求）：手机（默认）= 竖构图 1600×2848 手机版三张，
-   桌面/横屏窗口保留 2000×1156 横构图（见下方媒体查询，按横竖屏
-   ≥1:1 判定）；背景 center 锚定——与 .planet-stage（cover 同几何
-   舞台层）对齐，人物才踩得准平台；闪烁星星是 DOM 点（Starfield
-   组件），不受影响继续叠加在图上 */
-.planet-scene-mountain {
-  --planet-bg: url("/planet-mountain.jpg");
-  background: var(--planet-bg) center / cover no-repeat;
-}
-
-.planet-scene-mountain.planet-bg-blue {
-  --planet-bg: url("/planet-scene-blue-mobile.jpg");
-}
-
-.planet-scene-mountain.planet-bg-gold {
-  --planet-bg: url("/planet-scene-gold-mobile.jpg");
-}
-
-.planet-scene-mountain.planet-bg-red {
-  --planet-bg: url("/planet-scene-red-mobile.jpg");
-}
-
-/* ===== 背景融合舞台（2026-12-10 参考效果图.jpg 定版）=====
-   人物从内容流迁到全屏舞台层，按参考图比例踩在场景平台上：
-   cover 同几何层——container query 单位复刻 background cover 的贴图矩形，
-   平台在图里的位置 = 舞台里的固定百分比，任意视口都对得上：
-   实测参考图（2656×1536）：人物脚底 ≈92% 头顶 ≈30%（身高 ≈62% 舞台高），
-   能量球心 ≈16%，光束从球下探到 ≈55% 渐隐；平台亮面 ≈66%~80%。 */
-.planet-scene {
-  container-type: size;
-  /* 舞台层按 cover 数学可以宽出视口（裁切对齐用），禁止把它算进文档滚动区 */
-  overflow-x: clip;
-}
-.planet-stage {
-  /* 舞台宽高比跟随当前背景构图：手机（默认）= 竖图 1600/2848 ≈0.562，
-     桌面/宽横屏（下方媒体查询）= 横图 ≈1.729，换图必须同步 */
-  --stage-ar: 0.562;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  height: max(100%, calc(100cqw / var(--stage-ar)));
-  width: max(100%, calc(100cqh * var(--stage-ar)));
-  z-index: 5;
-  pointer-events: none;
-}
-/* 人物在舞台上的锚定（手机默认）：手机竖图平台亮面 ≈64%~70%、
-   前沿 ≈74%（实测），沿用桌面「前沿下方 12%」的站位 → 脚底 ≈86%；
-   身高 56%（头 ≈30%）让开标题正下方的能量球。
-   桌面/宽横屏窗口（下方媒体查询）保留参考图定版值 */
-.planet-stage .planet-figure {
-  bottom: 14%;
-  height: 56%;
-}
-
-/* ===== 桌面/横屏窗口：电脑端定版不动 =====
-   背景换回横构图三张原版，舞台几何同步横图（脚底 92% / 身高 62%，
-   参考图实测值）。判定用横竖屏（≥1:1）而非性别页的「宽 700px + 3:2」：
-   竖构图映射要求舞台高 ≈ 视口高（stage = cover 矩形），横竖比一旦 ≥1
-   竖图的舞台就会纵向溢出视口把人物拦腰裁掉，接近方形的横窗口走横图
-   反而完整；竖屏窗口不套用本段，走上方手机映射 */
-@media (min-aspect-ratio: 1 / 1) {
-  .planet-scene-mountain.planet-bg-blue {
-    --planet-bg: url("/planet-scene-blue.jpg");
-  }
-
-  .planet-scene-mountain.planet-bg-gold {
-    --planet-bg: url("/planet-scene-gold.jpg");
-  }
-
-  .planet-scene-mountain.planet-bg-red {
-    --planet-bg: url("/planet-scene-red.jpg");
-  }
-
-  .planet-stage {
-    --stage-ar: 1.729;
-  }
-
-  .planet-stage .planet-figure {
-    bottom: 8%;
-    height: 62%;
-  }
-
-}
-.planet-scene {
+/* WebGL 在独立层里渲染。加载期间或不支持 WebGL 时保留柔和的地平线。 */
+.planet-landscape {
   --planet-push-duration: 8s;
+  --horizon: #eacfc1;
+  --water: #957765;
   overflow: clip;
+  background: linear-gradient(#141d36, #555f8c 40%, var(--horizon) 58%, var(--water) 95%);
+}
+.planet-bg-blue {
+  --horizon: #b5d0ea;
+  --water: #415880;
+}
+.planet-bg-red {
+  --horizon: #efb6b0;
+  --water: #734459;
+}
+.planet-backdrop, .planet-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .planet-backdrop {
   z-index: 3;
 }
-.planet-backdrop::before {
-  content: "";
-  position: absolute;
-  inset: -5%;
-  z-index: -1;
-  background: var(--planet-bg) center / cover no-repeat;
+.planet-space-3d canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: planet-arrive 1s ease-out both;
 }
-
-/* 推近结束后，由同一次 React 更新撤销缩放并显示全身站姿。 */
+@keyframes planet-arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.planet-stage {
+  z-index: 5;
+  transform-origin: 50% var(--focus-y, 40%);
+}
+.planet-stage .planet-figure {
+  bottom: 13%;
+  height: var(--figure-height, 56%);
+}
 .pl-boy-stage.pl-ready {
-  transform-origin: 50% 40%;
-  will-change: transform;
-  backface-visibility: hidden;
   animation: planet-camera var(--planet-push-duration) linear both;
 }
+.planet-stage.pl-ready:not(.pl-boy-stage) {
+  animation: planet-camera-girl var(--planet-push-duration) linear both;
+}
 @keyframes planet-camera {
-  from { transform: translate3d(-50%, -50%, 0) scale(1); }
-  to { transform: translate3d(-50%, -50%, 0) scale(2.1); }
+  from { transform: scale(1); }
+  to { transform: scale(2.1); }
 }
-
-.planet-backdrop:not(.pl-boy-stage)::before {
-  transform-origin: 50% 62%;
-  animation: planet-bg-push var(--planet-push-duration) linear both;
+@keyframes planet-camera-girl {
+  from { transform: scale(.84); }
+  to { transform: scale(1); }
 }
-@keyframes planet-bg-push {
-  from { scale: 0.94; }
-  to { scale: 1; }
-}
-.pl-char-girl {
-  transform-origin: 50% 8%;
-  animation: planet-char-push var(--planet-push-duration) linear both;
-}
-@keyframes planet-char-push {
-  from { scale: 0.84; }
-  to { scale: 1; }
+.planet-ground-bounce {
+  position: absolute;
+  inset: 0;
+  mask: var(--stand-mask) var(--stand-position) / var(--stand-size) no-repeat;
+  background: linear-gradient(transparent 77%, rgb(var(--star-hi) / .14) 97%, transparent);
 }
 /* 标题底边就是星球下缘。背景、光束、人物、标题按 3/4/5/10 分层。
    ⚠️ 星球（.orb3d）嵌在 .planet-orb-anchor 里，必须用后代选择器给 z-index：
@@ -2880,43 +2812,6 @@ body {
   height: 2px;
   opacity: 0;
   pointer-events: none;
-}
-/* 光环溅射星光（2026-12-08 参考 1初版.mp4「光环里面慢慢溅射出星星点点
-   出现又慢慢消失」）：金点从环内生成、向上溅射渐隐、无限循环；负 delay
-   进场即有散布中的粒子；颜色跟心情三色系 --ripple-core（蓝/金/红）；
-   性能：仅 transform+opacity，无 filter/clip-path（v27 红线） */
-.planet-spark-dust {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.planet-spark-dot {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgb(var(--spark-center) / 0.95) 0%,
-    rgb(var(--ripple-core) / 0.85) 40%,
-    rgb(var(--ripple-core) / 0) 72%
-  );
-  opacity: 0;
-  animation: planet-spark 4.8s linear infinite;
-}
-@keyframes planet-spark {
-  0% {
-    transform: translate(0, 0) scale(0.5);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate(var(--dx), var(--dy)) scale(0.75);
-    opacity: 0;
-  }
 }
 /* 星球页无 is-on：恒亮（压过性别段 .gender-fx / .gender-ripple-stars 的 opacity:0） */
 .planet-figure .gender-fx,

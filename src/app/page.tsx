@@ -1,13 +1,13 @@
 "use client";
 
+import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
 import type { CSSProperties } from "react";
 import { useCoverGate } from "@/components/cover/CoverGate";
 import { MoodOrb } from "@/components/doll/MoodOrb";
 import { PlanetView } from "@/components/planet/PlanetView";
-import { Starfield } from "@/components/planet/Starfield";
+import dynamic from "next/dynamic";
 import { PlanetWelcomeVoice } from "@/components/planet/PlanetWelcomeVoice";
 import BoyIdleVideo, { type BoyVideoState } from "@/components/planet/BoyIdleVideo";
-import { GenderRippleStars } from "@/components/mood/GenderRippleStars";
 import { listEmotions } from "@/lib/emotion/repository";
 import { mapEmotion } from "@/lib/emotion/mapEmotion";
 import { moodFamilyForHue } from "@/lib/emotion/moodFamily";
@@ -18,7 +18,9 @@ import {
   getMoodChargePreviewMs,
   getMoodChargeProgress,
 } from "@/lib/doll/moodSelection";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+const PlanetSpace3D = dynamic(() => import("@/components/planet/PlanetSpace3D"), { ssr: false });
 
 /* 入场标题（2026-12-08 用户「删掉伴语星球标题，替换为每个星球进入的文字」；
    2026-12-09 用户「标题正下方放对应心境能量球，取消下方小字（常态/忧伤/愤怒）」）：
@@ -28,37 +30,6 @@ const ENTRY_NAME: Record<DollFamily, string> = {
   blue: "蓝漠",
   red: "赤焰",
 };
-
-/* 光环溅射星光（2026-12-08 参考 1初版.mp4「光环里面慢慢溅射出星星点点
-   出现又慢慢消失」）：金点从环内生成向上溅射并渐隐、无限循环。
-   2026-12-10 随人物集群一起从 PlanetView 迁入 .planet-stage 舞台层。
-   模块级常量（切星球零 React diff）；负 delay 让进场即有散布中的粒子。
-   颜色走 --ripple-core 心情三色系（CSS 内引用），不用 filter/clip-path
-   （v27 性能红线，仅 transform+opacity） */
-const SPARK_DUSTS: Array<{
-  left: string;
-  top: string;
-  size: number;
-  dx: string;
-  dy: string;
-  delay: string;
-  dur: string;
-}> = [
-  { left: "18%", top: "78%", size: 5, dx: "-16px", dy: "-70px", delay: "-0.4s", dur: "4.4s" },
-  { left: "27%", top: "86%", size: 4, dx: "-9px", dy: "-52px", delay: "-2.6s", dur: "5.2s" },
-  { left: "35%", top: "74%", size: 6, dx: "-6px", dy: "-88px", delay: "-3.8s", dur: "4.1s" },
-  { left: "43%", top: "82%", size: 4, dx: "4px", dy: "-46px", delay: "-1.7s", dur: "5.6s" },
-  { left: "49%", top: "76%", size: 6, dx: "10px", dy: "-92px", delay: "-4.4s", dur: "4.3s" },
-  { left: "56%", top: "84%", size: 3, dx: "7px", dy: "-58px", delay: "-0.9s", dur: "5.8s" },
-  { left: "63%", top: "75%", size: 5, dx: "12px", dy: "-84px", delay: "-3.1s", dur: "4.7s" },
-  { left: "70%", top: "87%", size: 4, dx: "16px", dy: "-50px", delay: "-5.1s", dur: "5.4s" },
-  { left: "78%", top: "79%", size: 6, dx: "18px", dy: "-84px", delay: "-2.2s", dur: "4.2s" },
-  { left: "84%", top: "88%", size: 3, dx: "9px", dy: "-44px", delay: "-1.1s", dur: "6s" },
-  { left: "23%", top: "90%", size: 3, dx: "-12px", dy: "-38px", delay: "-3.4s", dur: "5.1s" },
-  { left: "52%", top: "92%", size: 4, dx: "-4px", dy: "-42px", delay: "-4.8s", dur: "5.5s" },
-  { left: "67%", top: "91%", size: 5, dx: "8px", dy: "-46px", delay: "-0.6s", dur: "4.9s" },
-  { left: "90%", top: "82%", size: 4, dx: "14px", dy: "-60px", delay: "-2.9s", dur: "4.5s" },
-];
 
 /* 光束内星星粒子（2026-12-10 用户「光束里面再加一些星星粒子颗粒」）：
    沿光锥形状分布（顶部窄底部宽，|偏移|≤ 光锥该高度的半宽），从球往脚底
@@ -153,10 +124,11 @@ export default function HomePage() {
   const ready = staticCharacter || boyVideoState === "video";
   const atRest = character === "boy" && restingFamily === entryFamily;
 
+  const stage = useRef<HTMLDivElement>(null);
   const stageClass = `planet-stage ${character === "boy" ? "pl-boy-stage" : ""} ${ready && !atRest ? "pl-ready" : ""}`;
 
   return (
-    <main className={`planet-scene planet-scene-mountain planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
+    <main className={`planet-scene planet-landscape planet-bg-${entryFamily} relative isolate flex min-h-[calc(100dvh-4rem)] flex-col md:min-h-dvh`}>
       {/* 进入/切换星球：厚重人声欢迎语（欢迎进入——XX心境，见 welcomeVoice.ts） */}
       <PlanetWelcomeVoice family={entryFamily} />
       {/* 返回封面首页重新走选择流程（查看 24h 心境冷却状态或满 24h 更换心境） */}
@@ -177,10 +149,11 @@ export default function HomePage() {
         </svg>
         <span>返回首页</span>
       </button>
-      <div className={`${stageClass} planet-backdrop`}>
-        <Starfield />
+      <div className="planet-backdrop">
+        <PlanetSpace3D family={entryFamily} stage={stage} character={character} />
       </div>
       <div
+        ref={stage}
         className={stageClass}
         onAnimationStart={(event) => {
           if (event.target === event.currentTarget && event.animationName === "planet-camera") {
@@ -201,9 +174,6 @@ export default function HomePage() {
               character === "boy" ? "pl-char-boy" : "pl-char-girl"
             }`}
           >
-            {/* 脚下涟漪（2026-12-07 用户「光环应该在脚下面」）：垫在人物图层之下，
-                环弧不扫过鞋面；feet-glow 接触阴影已按 2026-12-14 用户
-                「脚下有点阴影 去掉」移除 */}
             <span className="gender-fx" aria-hidden key={entryFamily}>
               <span className="gender-ripple-dent" aria-hidden />
               <span className="gender-ripple">
@@ -227,8 +197,8 @@ export default function HomePage() {
             )}
             {character === "boy" ? (
               <BoyIdleVideo
-                src={`/videos/boy-idle-matte-${entryFamily}.webm?v=10`}
-                restSrc={`/videos/boy-rest-${entryFamily}.webp?v=10`}
+                src={`/videos/boy-idle-matte-${entryFamily}.webm?v=11`}
+                restSrc={`/videos/boy-rest-${entryFamily}.webp?v=11`}
                 atRest={atRest}
                 fallbackSrc="/videos/boy-stand.png"
                 onState={setBoyVideoState}
@@ -258,28 +228,7 @@ export default function HomePage() {
                 ))}
               </span>
             )}
-            {/* 光环溅射星光：金点从环内生成上浮渐隐、循环（参考 1初版.mp4） */}
-            <span aria-hidden className="planet-spark-dust">
-              {SPARK_DUSTS.map((s, i) => (
-                <span
-                  key={i}
-                  className="planet-spark-dot"
-                  style={
-                    {
-                      left: s.left,
-                      top: s.top,
-                      width: s.size,
-                      height: s.size,
-                      "--dx": s.dx,
-                      "--dy": s.dy,
-                      animationDelay: s.delay,
-                      animationDuration: s.dur,
-                    } as CSSProperties
-                  }
-                />
-              ))}
-            </span>
-            {/* 星光粒子保持人物之上（性别页 v25 用户定版：环绕脚、人物之上） */}
+            <span aria-hidden className="planet-ground-bounce" />
             <GenderRippleStars />
           </span>
         )}
@@ -292,25 +241,25 @@ export default function HomePage() {
             <span className="planet-orb-anchor">
               <MoodOrb id={dollIdByFamily(entryFamily)} className="h-16 w-16 md:h-20 md:w-20" charge={charge} />
               <span className={`planet-orb-beam mood-${entryFamily}`} aria-hidden>
-              {/* 光雾里的星星粒子：沿薄雾流落闪烁（样式见 .planet-beam-dot） */}
-              {BEAM_DUSTS.map((s, i) => (
-                <span
-                  key={i}
-                  className="planet-beam-dot"
-                  style={
-                    {
-                      left: `${s.left}%`,
-                      top: `${s.top}%`,
-                      width: s.size,
-                      height: s.size,
-                      "--dx": s.dx,
-                      "--dy": s.dy,
-                      animationDelay: s.delay,
-                      animationDuration: s.dur,
-                    } as CSSProperties
-                  }
-                />
-              ))}
+                {/* 光雾里的星星粒子：沿薄雾流落闪烁（样式见 .planet-beam-dot） */}
+                {BEAM_DUSTS.map((s, i) => (
+                  <span
+                    key={i}
+                    className="planet-beam-dot"
+                    style={
+                      {
+                        left: `${s.left}%`,
+                        top: `${s.top}%`,
+                        width: s.size,
+                        height: s.size,
+                        "--dx": s.dx,
+                        "--dy": s.dy,
+                        animationDelay: s.delay,
+                        animationDuration: s.dur,
+                      } as CSSProperties
+                    }
+                  />
+                ))}
               </span>
             </span>
           </h1>
